@@ -1,0 +1,455 @@
+{
+  "version": "3.0.0",
+  "type": "DeploymentDiagram",
+  "size": {
+    "width": 2460,
+    "height": 1280
+  },
+  "interactive": {
+    "elements": {},
+    "relationships": {}
+  },
+  "elements": {
+    "73a816ef-bcd1-49da-bd89-c6a8753a5a19": {
+      "id": "73a816ef-bcd1-49da-bd89-c6a8753a5a19",
+      "name": "Web Server",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": -460,
+        "y": -620,
+        "width": 620,
+        "height": 420
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    },
+    "c13e2594-4099-41c4-9fd7-c4f31ba7dd8f": {
+      "id": "c13e2594-4099-41c4-9fd7-c4f31ba7dd8f",
+      "name": "Participium Frontend",
+      "type": "DeploymentArtifact",
+      "owner": "73a816ef-bcd1-49da-bd89-c6a8753a5a19",
+      "bounds": {
+        "x": -420,
+        "y": -520,
+        "width": 290,
+        "height": 60
+      }
+    },
+    "39f67903-7ecb-4ece-8729-f45eb51d3050": {
+      "id": "39f67903-7ecb-4ece-8729-f45eb51d3050",
+      "name": "Applicaton Server",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": -520,
+        "y": -30,
+        "width": 740,
+        "height": 510
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    },
+    "c7cc8b0e-3b63-49c0-ae33-3de1a0ee3896": {
+      "id": "c7cc8b0e-3b63-49c0-ae33-3de1a0ee3896",
+      "name": "Participium Backend",
+      "type": "DeploymentArtifact",
+      "owner": "39f67903-7ecb-4ece-8729-f45eb51d3050",
+      "bounds": {
+        "x": -460,
+        "y": 80,
+        "width": 600,
+        "height": 360
+      }
+    },
+    "9e175fcc-1723-48c0-85dd-e643f91cc10f": {
+      "id": "9e175fcc-1723-48c0-85dd-e643f91cc10f",
+      "name": "Report Management Service",
+      "type": "DeploymentArtifact",
+      "owner": "39f67903-7ecb-4ece-8729-f45eb51d3050",
+      "bounds": {
+        "x": -440,
+        "y": 140,
+        "width": 290,
+        "height": 50
+      }
+    },
+    "bb596206-8470-4c78-9875-28d9f262c74b": {
+      "id": "bb596206-8470-4c78-9875-28d9f262c74b",
+      "name": "Account Management Service",
+      "type": "DeploymentArtifact",
+      "owner": "39f67903-7ecb-4ece-8729-f45eb51d3050",
+      "bounds": {
+        "x": -440,
+        "y": 210,
+        "width": 290,
+        "height": 50
+      }
+    },
+    "4f042ab8-05f6-402f-9430-85e979fafca0": {
+      "id": "4f042ab8-05f6-402f-9430-85e979fafca0",
+      "name": "Messaging Service",
+      "type": "DeploymentArtifact",
+      "owner": "39f67903-7ecb-4ece-8729-f45eb51d3050",
+      "bounds": {
+        "x": -450,
+        "y": 280,
+        "width": 220,
+        "height": 40
+      }
+    },
+    "4d10988c-0511-4523-a9a0-d8cfcb8e04f4": {
+      "id": "4d10988c-0511-4523-a9a0-d8cfcb8e04f4",
+      "name": "Administration Service",
+      "type": "DeploymentArtifact",
+      "owner": "39f67903-7ecb-4ece-8729-f45eb51d3050",
+      "bounds": {
+        "x": -400,
+        "y": 360,
+        "width": 280,
+        "height": 50
+      }
+    },
+    "4b47b9d4-37e7-4c59-acdd-ed4f05eef472": {
+      "id": "4b47b9d4-37e7-4c59-acdd-ed4f05eef472",
+      "name": "Statistics Service",
+      "type": "DeploymentArtifact",
+      "owner": "39f67903-7ecb-4ece-8729-f45eb51d3050",
+      "bounds": {
+        "x": -150,
+        "y": 280,
+        "width": 220,
+        "height": 50
+      }
+    },
+    "58ab758e-7a80-40e1-8e91-cf8913f3970d": {
+      "id": "58ab758e-7a80-40e1-8e91-cf8913f3970d",
+      "name": "User Device",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": 640,
+        "y": -540,
+        "width": 560,
+        "height": 250
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    },
+    "e3c5d01f-ed05-49e7-bc92-a8b3812a5a46": {
+      "id": "e3c5d01f-ed05-49e7-bc92-a8b3812a5a46",
+      "name": "Citizen Interface",
+      "type": "DeploymentArtifact",
+      "owner": "58ab758e-7a80-40e1-8e91-cf8913f3970d",
+      "bounds": {
+        "x": 680,
+        "y": -450,
+        "width": 200,
+        "height": 50
+      }
+    },
+    "98cf026b-1f68-4659-9a05-e5198e36b633": {
+      "id": "98cf026b-1f68-4659-9a05-e5198e36b633",
+      "name": "Municipal Operator Interface",
+      "type": "DeploymentArtifact",
+      "owner": "58ab758e-7a80-40e1-8e91-cf8913f3970d",
+      "bounds": {
+        "x": 910,
+        "y": -450,
+        "width": 240,
+        "height": 50
+      }
+    },
+    "aac94ddc-c866-49c3-ae6e-9ce165aefa2f": {
+      "id": "aac94ddc-c866-49c3-ae6e-9ce165aefa2f",
+      "name": "Admin Interface",
+      "type": "DeploymentArtifact",
+      "owner": "58ab758e-7a80-40e1-8e91-cf8913f3970d",
+      "bounds": {
+        "x": 800,
+        "y": -370,
+        "width": 230,
+        "height": 40
+      }
+    },
+    "fa604826-5f83-47b0-87bd-2a52fbfc674f": {
+      "id": "fa604826-5f83-47b0-87bd-2a52fbfc674f",
+      "name": "Database Server",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": -1200,
+        "y": 300,
+        "width": 280,
+        "height": 160
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    },
+    "4a698a5f-7769-4f9e-9b6b-ba800c4deaa2": {
+      "id": "4a698a5f-7769-4f9e-9b6b-ba800c4deaa2",
+      "name": "Relational Database",
+      "type": "DeploymentArtifact",
+      "owner": "fa604826-5f83-47b0-87bd-2a52fbfc674f",
+      "bounds": {
+        "x": -1180,
+        "y": 380,
+        "width": 210,
+        "height": 40
+      }
+    },
+    "84c56e54-61d8-445a-9883-385ab78c271a": {
+      "id": "84c56e54-61d8-445a-9883-385ab78c271a",
+      "name": "Cloud Storage",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": -1200,
+        "y": -280,
+        "width": 270,
+        "height": 150
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    },
+    "825b18d8-2bd0-4aff-aa4b-32e35ca72d5c": {
+      "id": "825b18d8-2bd0-4aff-aa4b-32e35ca72d5c",
+      "name": "Map Service",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": -1200,
+        "y": -100,
+        "width": 270,
+        "height": 160
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    },
+    "02d60878-306e-43c6-906f-c77c38dbc7c8": {
+      "id": "02d60878-306e-43c6-906f-c77c38dbc7c8",
+      "name": "Email Service",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": -1210,
+        "y": 100,
+        "width": 290,
+        "height": 160
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    },
+    "f63e2cfd-eab4-4acd-98d4-5024d7b2df15": {
+      "id": "f63e2cfd-eab4-4acd-98d4-5024d7b2df15",
+      "name": "Authentication System",
+      "type": "DeploymentNode",
+      "owner": null,
+      "bounds": {
+        "x": -1200,
+        "y": -480,
+        "width": 300,
+        "height": 160
+      },
+      "stereotype": "node",
+      "displayStereotype": true
+    }
+  },
+  "relationships": {
+    "331e4d7b-43c2-4778-aef2-a17aba5aa009": {
+      "id": "331e4d7b-43c2-4778-aef2-a17aba5aa009",
+      "name": "REST",
+      "type": "DeploymentAssociation",
+      "owner": null,
+      "bounds": {
+        "x": 160,
+        "y": -455,
+        "width": 480,
+        "height": 41
+      },
+      "path": [
+        {
+          "x": 0,
+          "y": 40
+        },
+        {
+          "x": 480,
+          "y": 40
+        }
+      ],
+      "source": {
+        "direction": "Right",
+        "element": "73a816ef-bcd1-49da-bd89-c6a8753a5a19"
+      },
+      "target": {
+        "direction": "Left",
+        "element": "58ab758e-7a80-40e1-8e91-cf8913f3970d"
+      },
+      "isManuallyLayouted": false
+    },
+    "8cb894f4-2eee-4eaf-8bab-def7dc89a918": {
+      "id": "8cb894f4-2eee-4eaf-8bab-def7dc89a918",
+      "name": "https",
+      "type": "DeploymentAssociation",
+      "owner": null,
+      "bounds": {
+        "x": -150,
+        "y": -200,
+        "width": 41.46484375,
+        "height": 170
+      },
+      "path": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 0,
+          "y": 170
+        }
+      ],
+      "source": {
+        "direction": "Down",
+        "element": "73a816ef-bcd1-49da-bd89-c6a8753a5a19"
+      },
+      "target": {
+        "direction": "Up",
+        "element": "39f67903-7ecb-4ece-8729-f45eb51d3050"
+      },
+      "isManuallyLayouted": false
+    },
+    "632e9665-3f53-4fcf-95ab-3d0aa42f2519": {
+      "id": "632e9665-3f53-4fcf-95ab-3d0aa42f2519",
+      "name": "https",
+      "type": "DeploymentAssociation",
+      "owner": null,
+      "bounds": {
+        "x": -920,
+        "y": 340,
+        "width": 400,
+        "height": 41
+      },
+      "path": [
+        {
+          "x": 0,
+          "y": 40
+        },
+        {
+          "x": 400,
+          "y": 40
+        }
+      ],
+      "source": {
+        "direction": "Right",
+        "element": "fa604826-5f83-47b0-87bd-2a52fbfc674f"
+      },
+      "target": {
+        "direction": "Left",
+        "element": "39f67903-7ecb-4ece-8729-f45eb51d3050"
+      },
+      "isManuallyLayouted": false
+    },
+    "4b372bb7-bcbb-4a04-91af-14ec83ae375a": {
+      "id": "4b372bb7-bcbb-4a04-91af-14ec83ae375a",
+      "name": "",
+      "type": "DeploymentAssociation",
+      "owner": null,
+      "bounds": {
+        "x": -900,
+        "y": -400,
+        "width": 380,
+        "height": 625
+      },
+      "path": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 190,
+          "y": 0
+        },
+        {
+          "x": 190,
+          "y": 625
+        },
+        {
+          "x": 380,
+          "y": 625
+        }
+      ],
+      "source": {
+        "direction": "Right",
+        "element": "f63e2cfd-eab4-4acd-98d4-5024d7b2df15"
+      },
+      "target": {
+        "direction": "Left",
+        "element": "39f67903-7ecb-4ece-8729-f45eb51d3050"
+      },
+      "isManuallyLayouted": false
+    },
+    "fbdb1d30-8878-47d5-ae78-2730d381f225": {
+      "id": "fbdb1d30-8878-47d5-ae78-2730d381f225",
+      "name": "",
+      "type": "DeploymentAssociation",
+      "owner": null,
+      "bounds": {
+        "x": -930,
+        "y": 15,
+        "width": 410,
+        "height": 1
+      },
+      "path": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 410,
+          "y": 0
+        }
+      ],
+      "source": {
+        "direction": "Right",
+        "element": "825b18d8-2bd0-4aff-aa4b-32e35ca72d5c"
+      },
+      "target": {
+        "direction": "Left",
+        "element": "39f67903-7ecb-4ece-8729-f45eb51d3050"
+      },
+      "isManuallyLayouted": false
+    },
+    "7e47a15c-007f-4f62-83d7-470eeb8a0d3f": {
+      "id": "7e47a15c-007f-4f62-83d7-470eeb8a0d3f",
+      "name": "",
+      "type": "DeploymentAssociation",
+      "owner": null,
+      "bounds": {
+        "x": -920,
+        "y": 180,
+        "width": 400,
+        "height": 1
+      },
+      "path": [
+        {
+          "x": 0,
+          "y": 0
+        },
+        {
+          "x": 400,
+          "y": 0
+        }
+      ],
+      "source": {
+        "direction": "Right",
+        "element": "02d60878-306e-43c6-906f-c77c38dbc7c8"
+      },
+      "target": {
+        "direction": "Left",
+        "element": "39f67903-7ecb-4ece-8729-f45eb51d3050"
+      },
+      "isManuallyLayouted": false
+    }
+  },
+  "assessments": {}
+}
