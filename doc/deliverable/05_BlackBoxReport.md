@@ -6,7 +6,11 @@ Prototype: `authenticate(identifier: str, password: str) -> User`
 
 | TC-ID | identifier | password | Expected | Fixture |
 | :---- | :--------- | :------- | :------- | :------ |
-|  |  |  |  |  |
+|AUTH-01|"mario.rossi"|"CorrectPassword123"|returns User| existing verified user|
+|AUTH-02|""|"password123"| raises ValidationError|none|
+|AUTH-03|"mario.rossi|""| raises ValidationError| none|
+|AUTH-04|"unknown_user"|"password123"|raises ValidationError|user does not exist|
+|AUTH-05|"mario.rossi"|"WrongPassword"|raises ValidationError|wrong password|
 
 ## 2 `participium.core.utils.parse_date`
 
@@ -95,7 +99,11 @@ Prototype: `create_notification(user: User | None, notification_type: Notificati
 
 | TC-ID | user | notification_type | title | body | report | Expected | Fixture |
 | :---- | :--- | :---------------- | :---- | :--- | :----- | :------- | :------ |
-|  |  |  |  |  |  |  |  |
+|NOTIF-01|valid user|valid type|"Welcome"|"Profile updated"|None|returns   Notificaton|existing user|
+|NOTIF-02|None|valid type|"Test"|"Test body"|None|returns None|none|
+|NOTIF-03|valid user|valid type|""|"Body"|None|raises ValidationError|existing user|
+|NOTIF-04|valid user|valid type|"Title"|""|None|raises ValidationError|existing user|
+|NOTIF-05|valid user|invalid type|"Title"|"Body"|None|raises ValidationError|existing user|
 
 ## 10 `participium.services.user_service.UserService.update_profile`
 
