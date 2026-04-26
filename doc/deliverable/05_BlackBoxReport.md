@@ -146,4 +146,10 @@ Prototype: `update_profile(user: User, username: str | None = None, first_name: 
 
 | TC-ID | user | username | first_name | last_name | email_notifications_enabled | profile_picture | Expected | Fixture |
 | :---- | :--- | :------- | :--------- | :-------- | :-------------------------- | :-------------- | :------- | :------ |
-|  |  |  |  |  |  |  |  |  |
+| UP-1 | `SEED_USER` | — | — | — | — | — | Returns the same `User`, all fields unchanged | `seed_update_profile_data` |
+| UP-2 | `SEED_USER` | `"anna.v"` | — | — | — | — | Returned `User` has `username == "anna.v"` | `seed_update_profile_data` |
+| UP-3 | `SEED_USER` | `"paolo.gialli"` (already used by `OTHER_USER`) | — | — | — | — | `ValidationError` | `seed_update_profile_data` |
+| UP-4 | `SEED_USER` | — | `"Annamaria"` | `"Verdi-Rossi"` | — | — | Both `first_name` and `last_name` updated | `seed_update_profile_data` |
+| UP-5 | `SEED_USER` | — | — | — | `False` | — | `email_notifications_enabled` flipped to `False` | `seed_update_profile_data` |
+| UP-6 | `SEED_USER` | — | — | — | — | `FileStorage("avatar.png", "image/png")` | `profile_picture_path` is non-null | `seed_update_profile_data` |
+| UP-7 | `SEED_USER` | `"anna.verdi"` (own current value) | — | — | — | — | Returns user, no error (own username is not a duplicate) | `seed_update_profile_data` |
