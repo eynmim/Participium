@@ -112,7 +112,13 @@ Prototype: `send_message(report: Report, sender: User, body: str) -> Message`
 
 | TC-ID | report | sender | body | Expected | Fixture |
 | :---- | :----- | :----- | :--- | :------- | :------ |
-|  |  |  |  |  |  |
+| SM-1 | `REPORT_WITH_PRIOR_MESSAGE` | `OPERATOR` | `"Need more details about the location."` | `Message` with `sender_id=OPERATOR.id`, `recipient_id=REPORTER.id` | `seed_send_message_data` |
+| SM-2 | `REPORT_WITH_PRIOR_MESSAGE` | `REPORTER` | `"Thanks for looking into it."` | `Message` with `sender_id=REPORTER.id`, `recipient_id=OPERATOR.id` (resolved via prior operator message) | `seed_send_message_data` |
+| SM-3 | `REPORT_ONLY_STATUS_HISTORY` | `REPORTER` | `"Any update on this?"` | `Message` with `recipient_id=OPERATOR.id` (resolved via `status_history`) | `seed_send_message_data` |
+| SM-4 | `REPORT_WITH_PRIOR_MESSAGE` | `OPERATOR` | `""` | `ValidationError` | `seed_send_message_data` |
+| SM-5 | `REPORT_WITH_PRIOR_MESSAGE` | `OPERATOR` | `"   "` (whitespace only) | `ValidationError` | `seed_send_message_data` |
+| SM-6 | `REPORT_WITH_PRIOR_MESSAGE` | `UNRELATED_CITIZEN` | `"Hello there."` | `AuthorizationError` | `seed_send_message_data` |
+| SM-7 | `REPORT_NO_OPERATOR_INVOLVEMENT` | `REPORTER` | `"Hello, anyone?"` | `ValidationError` (no recipient resolvable) | `seed_send_message_data` |
 
 ## 8 `participium.core.security.verify_password`
 
