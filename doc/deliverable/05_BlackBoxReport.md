@@ -1,6 +1,6 @@
 ## 1 `participium.services.auth_service.AuthService.authenticate`
 
-Suggested test file: `test_authenticate.py`
+Suggested test file: `test_authenticate.py` 
 
 Prototype: `authenticate(identifier: str, password: str) -> User`
 
@@ -38,7 +38,28 @@ Allowed transitions:
 
 | TC-ID | current_status | next_status | Expected | Fixture |
 | :---- | :------------- | :---------- | :------- | :------ |
-|  |  |  |  |  |
+| SF-1.1 | PENDING_APPROVAL   | PENDING_APPROVAL  | True               | —       |
+| SF-1.2 | PENDING_APPROVAL   | ASSIGNED          | True               | —       |
+| SF-1.3 | PENDING_APPROVAL   | REJECTED          | True               | —       |
+| SF-1.4 | ASSIGNED           | ASSIGNED          | True               | —       |
+| SF-1.5 | ASSIGNED           | IN_PROGRESS       | True               | —       |
+| SF-1.6 | ASSIGNED           | SUSPENDED         | True               | —       |
+| SF-1.7 | ASSIGNED           | RESOLVED          | True               | —       |
+| SF-1.8 | IN_PROGRESS        | IN_PROGRESS       | True               | —       |
+| SF-1.9 | IN_PROGRESS        | SUSPENDED         | True               | —       |
+| SF-1.10 | IN_PROGRESS        | RESOLVED          | True               | —       |
+| SF-1.11 | SUSPENDED          | SUSPENDED         | True               | —       |
+| SF-1.12 | SUSPENDED          | IN_PROGRESS       | True               | —       |
+| SF-1.13 | SUSPENDED          | RESOLVED          | True               | —       |
+| SF-1.14 | REJECTED           | REJECTED          | True               | —       |
+| SF-1.15 | RESOLVED           | RESOLVED          | True               | —       |
+| SF-2.1 | PENDING_APPROVAL   | RESOLVED          | ValidationError    | —       |
+| SF-2.2 | ASSIGNED           | PENDING_APPROVAL  | ValidationError    | —       |
+| SF-2.3 | IN_PROGRESS        | REJECTED          | ValidationError    | —       |
+| SF-2.4 | SUSPENDED          | ASSIGNED          | ValidationError    | —       |
+| SF-2.5 | REJECTED           | IN_PROGRESS       | ValidationError    | —       |
+| SF-2.6 | RESOLVED           | SUSPENDED         | ValidationError    | —       |
+
 
 ## 4 `participium.services.report_service.ReportService.create_report`
 
