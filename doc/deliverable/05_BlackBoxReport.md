@@ -89,7 +89,19 @@ Prototype: `list_public_reports(category_id: int | None = None, status: ReportSt
 
 | TC-ID | category_id | status | date_from | date_to | sort | Expected | Fixture |
 | :---- | :---------- | :----- | :-------- | :------ | :--- | :------- | :------ |
-|  |  |  |  |  |  |  |  |
+| TC-01 | — | — | — | — | — | Returns all 3 public reports as `list[Report]` | `seed_list_public_reports_data` |
+| TC-02 | `CATEGORY_ID_SEWERAGE` | — | — | — | — | Returns the 2 sewerage reports only | `seed_list_public_reports_data` |
+| TC-03 | `UNKNOWN_CATEGORY_ID` | — | — | — | — | Returns `[]` | `seed_list_public_reports_data` |
+| TC-04 | — | `RESOLVED` | — | — | — | Returns the 2 resolved reports only | `seed_list_public_reports_data` |
+| TC-05 | — | `REJECTED` | — | — | — | Returns `[]` (no reports have that status) | `seed_list_public_reports_data` |
+| TC-06 | — | — | `TIMESTAMP_MID` | — | — | Returns 2 reports; all have `created_at >= TIMESTAMP_MID` | `seed_list_public_reports_data` |
+| TC-07 | — | — | — | `TIMESTAMP_MID` | — | Returns 2 reports; all have `created_at <= TIMESTAMP_MID` | `seed_list_public_reports_data` |
+| TC-08 | — | — | `TIMESTAMP_MID` | `TIMESTAMP_MID` | — | Returns exactly 1 report with `created_at == TIMESTAMP_MID` | `seed_list_public_reports_data` |
+| TC-09 | — | — | `TIMESTAMP_NEW` | `TIMESTAMP_OLD` | — | Returns `[]` (inverted range, no report can satisfy both bounds) | `seed_list_public_reports_data` |
+| TC-10 | — | — | — | — | `"asc"` | Reports ordered oldest → newest | `seed_list_public_reports_data` |
+| TC-11 | — | — | — | — | `"desc"` | Reports ordered newest → oldest | `seed_list_public_reports_data` |
+| TC-12 | — | — | — | — | *(default)* | Same order as explicit `"desc"` | `seed_list_public_reports_data` |
+| TC-13 | `CATEGORY_ID_SEWERAGE` | `RESOLVED` | `TIMESTAMP_MID` | `TIMESTAMP_NEW` | `"asc"` | Returns exactly 1 report satisfying all constraints, ordered asc | `seed_list_public_reports_data` |
 
 
 ## 7 `participium.services.messaging_service.MessagingService.send_message`
