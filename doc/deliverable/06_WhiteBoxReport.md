@@ -157,24 +157,99 @@ The following **6 tests** achieve **100% node, edge, MCC, and loop coverage** (f
 
 ### Control Flow Graph
 
-- ![](../data/img/xxx.xxx)
+![](../../data/img/notif_count.png)
+
+Nodes(naming them to simplify refering to them later on):
+- **N1** — call `list_unread_message_notifications(user_id=user_id)`
+- **N2** — initialise `counts = {}`
+- **N3** — loop condition: next `notification` in `notifications`?
+- **N4** — decision: `notification.report_id is None`? (C1)
+- **N5** — `continue` (skip notification)
+- **N6** — `counts[report_id] = counts.get(report_id, 0) + 1`
+- **N7** — `return counts`
+
 
 ### Atomic Conditions
+The method contains one decision point:
+ 
+| ID | Decision Node | Atomic Conditions |
+|----|--------------|-------------------|
+| C1 | `notification.report_id is None`? | Single condition |
+
+(the loop implicitly also has a condition, we loop over the notifications, we refer to it as L1 below)
+ 
 
 ### Structural Lower Bound
 
+The graph has **7 nodes**, **8 edges**, **1 terminal node** (`return counts`), and **1 loop** (notification loop).
+
 ### Node Coverage
+ 
+**Objective:** every node in the CFG must be visited at least once.
+ 
+**Minimum tests required: 1.** A single test with multiple mixed notifications (some with `report_id=None`, some with a valid `report_id`) visits all 7 nodes in one pass.
+ 
+| Test | Path |
+|------|------|
+| T3 | N1 → N2 → N3(True) → N4(True) → N5 → N3(True) → N4(False) → N6 → N3(False) → N7 |
+
 
 ### Edge Coverage
 
+**Objective:** every edge (branch) in the CFG must be traversed at least once.
+ 
+**Minimum tests required: 1** (same as node coverage — T3 traverses all 8 edges).
+ 
 ### Condition Coverage
+ 
+**Objective:** every feasible combination of truth values for each atomic condition (Multiple Condition Coverage).
+ 
+C1 has a single sub-condition, so there are exactly 2 feasible combinations:
+ 
+**C1 — `notification.report_id is None`:**
+ 
+| a (`report_id is None`) | Feasible? | Covered by |
+|-------------------------|-----------|------------|
+| True | Yes | T3 |
+| False | Yes | T3 |
+ 
+**Minimum tests required: 1.** T3 alone achieves MCC coverage = **2/2 = 100%**.
+
+ (if we consider the loop as a condition as well, this test covers both possibilities as well: there is a next notification and at one point it is false, there is no next one)
 
 ### Loop Coverage
 
+**Objective:** for the single loop (L1 — notification loop), test 0, 1, and N ≥ 2 iterations.
+ 
+| Iterations | L1 | Covered by |
+|------------|-----|-----------|
+| 0 | no notifications returned | T1 |
+| 1 | one notification, valid `report_id` | T2 |
+| N (≥ 2) | multiple notifications, mixed `report_id` values | T3 |
+ 
+Loop coverage requires all three tests.
+
 ### Path Coverage
+
+**Full path coverage is not feasible** due to the presence of L1. Each iteration of the loop can independently take the C1=True or C1=False branch, producing a combinatorial explosion in the number of distinct paths as the number of iterations grows. Loop coverage is used as a simplification.
 
 ### Minimal Suite Test
 
+The following **3 tests** achieve 100% node, edge, MCC, and loop coverage. T3 alone is sufficient for node, edge, and MCC coverage; T1 and T2 are added exclusively to satisfy loop coverage (0 and 1 iterations).
+
+ 
+- **T1** — no notifications → empty dict, loop never entered
+- **T2** — one notification with valid `report_id` → loop enters once, N6 reached
+- **T3** — multiple notifications mixing `report_id=None` and valid `report_id` (including duplicates) → all nodes and edges covered, accumulation verified
+
+| Criterion | Minimum tests required | Tests used | Coverage |
+|-----------|----------------------|------------|----------|
+| Node coverage (7 nodes) | 1 (T3) | T1–T3 | 100% |
+| Edge coverage (8 edges) | 1 (T3) | T1–T3 | 100% |
+| MCC (2 feasible combinations) | 1 (T3) | T1–T3 | 100% |
+| Path coverage | Not feasible (combinatorial explosion due to loop) | N/A | N/A |
+| Loop coverage (0, 1, N for L1) | 3 (T1, T2, T3) | T1–T3 | 100% |
+ 
 
 ## 5 `UserService.update_user`
 
