@@ -2,23 +2,145 @@
 
 ### Control Flow Graph
 
-- ![](../data/img/xxx.xxx)
+- ![](../../data/img/create_report_cfg.png)
 
 ### Atomic Conditions
+The method contains the following decision points:
+
+| ID | Decision Node | Atomic Conditions |
+|----|--------------|-------------------|
+| C1 | `category_id is not None` | Single condition |
+| C2 | category id conversion | a: conversion succeeds — b: conversion raises exception |
+| C3 | `resolved_category_id` truthiness | Single condition |
+| C4 | `not category or not category.is_active` | a: category is None — b: category.is_active is False |
+| C5 | `not title or not description` | a: title missing — b: description missing |
+| C6 | `latitude is None or longitude is None` | a: latitude is None — b: longitude is None |
+| C7 | coordinate conversion | a: conversion succeeds — b: conversion raises exception |
+| C8 | `photo and photo.filename` | a: photo exists — b: photo.filename exists |
+| C9 | `not valid_photos` | Single condition |
+| C10 | `len(valid_photos) > 3` | Single condition |
+
+For C4, if `category` is None, the condition `category.is_active` is not evaluated due to short-circuit evaluation.
+For C5 and C6, the second condition is evaluated only if the first one is False.
+For C8, `photo.filename` is evaluated only if `photo` exists.
+Therefore, combinations where the second condition is evaluated while the first one is False are **not feasible**.
 
 ### Structural Lower Bound
 
+The method has two possible output categories:
+
+- `ValidationError`
+- successfully created and returned `Report`
+
+Although there are several validation branches, all failure paths produce the same output category: a `ValidationError`.
+
+Therefore, the minimum set of test cases needed to cover all possible outputs is:
+
+- one test where a validation error is raised;
+- one test where the report is successfully created and returned.
+
+Minimum tests required: **2**.
+
 ### Node Coverage
+
+**Objective:** every node in the CFG must be visited at least once.
+
+To obtain node coverage, the test suite must include all validation exits and the successful path.
+
+| Test | Path |
+|------|------|
+| T1 | malformed category id → `ValidationError` |
+| T2 | inactive category → `ValidationError` |
+| T3 | missing title → `ValidationError` |
+| T4 | missing coordinates → `ValidationError` |
+| T5 | invalid coordinate conversion → `ValidationError` |
+| T6 | no valid photos → `ValidationError` |
+| T7 | more than 3 valid photos → `ValidationError` |
+| T8 | valid input with one photo → create report, save one photo, add status entry, commit, return report |
+| T9 | valid input with multiple photos → loop executes more than once, all photos saved, commit, return report |
 
 ### Edge Coverage
 
+**Objective:** every branch edge in the CFG must be traversed at least once.
+
+The tests T1–T9 cover all relevant edges:
+
+- successful and failing category conversion;
+- active and inactive category;
+- present and missing title/description;
+- present and missing coordinates;
+- successful and failing coordinate conversion;
+- empty, valid, and excessive photo lists;
+- loop not completed because of no valid photos;
+- loop executed once;
+- loop executed multiple times;
+- final successful persistence path.
+
 ### Condition Coverage
+
+**Objective:** every feasible truth value of each atomic condition must be tested.
+
+| Condition | True covered by | False covered by |
+|----------|-----------------|------------------|
+| `category_id is not None` | T1, T8, T9 | T2 alternative missing-category-id case |
+| category conversion raises exception | T1 | T8, T9 |
+| `resolved_category_id` truthiness | T8, T9 | T2 alternative missing-category-id case |
+| `category is None` | T2 alternative missing-category case | T8, T9 |
+| `category.is_active is False` | T2 | T8, T9 |
+| `title missing` | T3 | T8, T9 |
+| `description missing` | T3 alternative missing-description case | T8, T9 |
+| `latitude is None` | T4 | T8, T9 |
+| `longitude is None` | T4 alternative missing-longitude case | T8, T9 |
+| coordinate conversion raises exception | T5 | T8, T9 |
+| `photo exists` | T8, T9 | T6 |
+| `photo.filename exists` | T8, T9 | T6 |
+| `not valid_photos` | T6 | T8, T9 |
+| `len(valid_photos) > 3` | T7 | T8, T9 |
+
+The short-circuit combinations where the second condition is evaluated while the first object does not exist are infeasible.
 
 ### Loop Coverage
 
+The method contains one loop:
+
+- **L1:** `for photo in valid_photos`
+
+| Iterations | Case | Covered by |
+|-----------|------|------------|
+| 0 | no valid photos | T6 |
+| 1 | one valid photo | T8 |
+| N ≥ 2 | multiple valid photos | T9 |
+
+
 ### Path Coverage
 
+Full path coverage is not fully feasible because the method contains several validation branches and a loop over uploaded photos.  
+The number of possible paths grows with the number of photos and with the combinations of invalid inputs.
+
+Therefore, the proposed suite focuses on node, edge, condition, and loop coverage, while path coverage is approximated through representative validation paths and successful creation paths.
+
 ### Minimal Suite Test
+
+The following tests provide the highest feasible structural coverage:
+
+- **T1** — malformed category id → raises `ValidationError`
+- **T2** — inactive category → raises `ValidationError`
+- **T3** — missing title → raises `ValidationError`
+- **T4** — missing latitude → raises `ValidationError`
+- **T5** — invalid coordinate value → raises `ValidationError`
+- **T6** — no valid photos → raises `ValidationError`
+- **T7** — more than 3 valid photos → raises `ValidationError`
+- **T8** — valid input with 1 valid photo → one photo is stored, status history is added, commit is called, created report is returned
+- **T9** — valid input with 2 valid photos → loop executes multiple times, both photos are stored, commit is called, created report is returned
+
+| Criterion | Tests | Coverage |
+|-----------|-------|----------|
+| Structural lower bound | Any one failure test + T8 or T9 | 2 output categories |
+| Node coverage | T1–T9 | 100% feasible |
+| Edge coverage | T1–T9 | 100% feasible |
+| Condition coverage | T1–T9 | High feasible coverage |
+| Loop coverage | T6, T8, T9 | 0, 1, and N iterations |
+| Path coverage | T1–T9 | Approximated |
 
 ## 2 `MessagingService._resolve_recipient`
 
