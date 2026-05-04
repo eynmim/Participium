@@ -256,23 +256,108 @@ The following **6 tests** achieve **100% node, edge, MCC, and loop coverage** (f
 
 ### Control Flow Graph
 
-- ![](../data/img/xxx.xxx)
+- ![](../../data/img/notify_status_change_cfg.png)
+
+Nodes (named to simplify later references):
+
+- **N1** — `seen = set()`
+- **N2** — loop header: next `recipient` in `recipients`?
+- **N3** — decision: `recipient is None or recipient.id in seen`? (C1)
+- **N4** — `continue` (skip current recipient)
+- **N5** — `seen.add(recipient.id)`
+- **N6** — `self.create_notification(recipient, NotificationType.STATUS_CHANGE, ..., report=report)`
+- **N7** — implicit return when the loop is exhausted
 
 ### Atomic Conditions
 
+The method contains a single compound decision point. Because C1 is an `OR` over two sub-conditions, the second sub-condition is short-circuited whenever the first one is `True`.
+
+| ID | Decision Node | Atomic Conditions |
+|----|--------------|-------------------|
+| C1 | `recipient is None or recipient.id in seen`? | a: `recipient is None` — b: `recipient.id in seen` |
+
+For C1 the combination (a=True, b=True/False) is **infeasible**: when sub-condition `a` is True, sub-condition `b` is never evaluated (and could not be: dereferencing `.id` on `None` would raise). The three feasible combinations are (T, —), (F, T) and (F, F).
+
 ### Structural Lower Bound
+
+The graph has **7 nodes**, **8 edges**, **1 terminal node** (the implicit return after the loop), and **1 loop** (the `for recipient in recipients` loop, **L1**).
+
+The method has only two output categories:
+
+- the loop terminates with at least one `create_notification` call dispatched;
+- the loop terminates with no `create_notification` call dispatched (empty list, only `None` recipients, or only duplicates after the first call).
+
+Because the method does not raise and returns `None` in every case, the structural lower bound based on output categories is **2**: one test that triggers at least one notification and one test that does not.
 
 ### Node Coverage
 
+**Objective:** every node in the CFG must be visited at least once.
+
+**Minimum tests required: 2.** A test exercising the (F, F) path of C1 visits N1, N2, N3, N5, N6 and the loop-back edge to N2; combined with any test that enters the C1=True branch (visiting N4) and a test that exits the loop without entering it (visiting N7 directly), every node is reached. In the proposed suite, T2 (or T4) covers N4, T3 covers N5–N6, and T1 covers the empty-loop exit at N7.
+
+| Test | Path |
+|------|------|
+| T1 | N1 → N2(False) → N7 |
+| T2 | N1 → N2(True) → N3(True via C1a) → N4 → N2(False) → N7 |
+| T3 | N1 → N2(True) → N3(False) → N5 → N6 → N2(False) → N7 |
+| T4 | N1 → N2(True) → N3(False) → N5 → N6 → N2(True) → N3(True via C1b) → N4 → N2(False) → N7 |
+| T5 | N1 → N2 → N3(True via C1a) → N4 → N2 → N3(False) → N5 → N6 → N2 → N3(True via C1a) → N4 → N2 → N3(False) → N5 → N6 → N2 → N3(True via C1b) → N4 → N2(False) → N7 |
+
 ### Edge Coverage
+
+**Objective:** every edge (branch) in the CFG must be traversed at least once.
+
+**Minimum tests required: 2 (same as node coverage).** The 8 edges are: N1→N2, N2(True)→N3, N2(False)→N7, N3(True)→N4, N3(False)→N5, N4→N2, N5→N6, N6→N2. Tests T1, T2 and T3 already traverse all 8 edges; T4 and T5 are added to satisfy MCC and loop coverage.
 
 ### Condition Coverage
 
+**Objective:** every feasible combination of truth values for each sub-condition in compound decisions must be tested (Multiple Condition Coverage).
+
+**C1 — `recipient is None OR recipient.id in seen`:**
+
+| a (`recipient is None`) | b (`recipient.id in seen`) | Feasible? | Covered by |
+|---|---|---|---|
+| T | — (short-circuited) | Yes | T2, T5 |
+| F | T | Yes | T4, T5 |
+| F | F | Yes | T3, T4, T5 |
+| T | T/F | No (short-circuit prevents `.id` evaluation) | — |
+
+There are **3 feasible combinations**, and the suite covers all of them, giving an MCC coverage of **3/3 = 100%**.
+
 ### Loop Coverage
+
+**Objective:** for the single loop (L1 — recipient loop), test 0, 1, and N ≥ 2 iterations.
+
+| Iterations | L1 case | Covered by |
+|-----------|---------|-----------|
+| 0 | empty `recipients` list | T1 |
+| 1 | exactly one recipient (skipped or processed) | T2, T3 |
+| N (≥ 2) | multiple recipients with mixed outcomes | T4 (2 iters), T5 (5 iters) |
+
+Loop coverage is satisfied by T1 + (T2 or T3) + (T4 or T5).
 
 ### Path Coverage
 
+**Full path coverage is not feasible** because of L1: each iteration can independently take the C1=True branch (with sub-cause C1a or C1b) or the C1=False branch, so the number of distinct paths grows combinatorially with the length of `recipients`. Loop coverage is used as a simplification.
+
 ### Minimal Suite Test
+
+The following **5 tests** achieve 100% node, edge, MCC and loop coverage. `service.create_notification` is mocked in every test so that structural assertions (call counts, call arguments) can be checked without depending on the unimplemented helper.
+
+- **T1** — empty `recipients` list → loop never entered; `create_notification` is never called.
+- **T2** — `recipients = [None]` → C1a=True (short-circuit), N4 reached, no notification dispatched.
+- **T3** — `recipients = [user1]` → C1=False, N5 + N6 reached; `create_notification` called exactly once with `NotificationType.STATUS_CHANGE`, the title `"Report #<id> status updated"`, the supplied body, and `report=report`.
+- **T4** — `recipients = [user1, user1]` → first iteration takes (F, F), the second iteration takes (F, T) via the duplicate-id branch; `create_notification` called exactly once.
+- **T5** — `recipients = [None, user1, None, user2, user1]` → 5 iterations exercising every feasible C1 outcome (None, distinct, None, distinct, duplicate); `create_notification` called exactly twice, once for `user1` and once for `user2`, in order.
+
+| Criterion | Minimum tests required | Tests used | Coverage |
+|-----------|----------------------|------------|----------|
+| Structural lower bound (2 output categories) | 2 (any pair across the two categories) | T1–T5 | 2/2 |
+| Node coverage (7 nodes) | 2 | T1–T5 | 100% |
+| Edge coverage (8 edges) | 2 | T1–T5 | 100% |
+| MCC (3 feasible combinations of C1) | 3 (T2, T3, T4) | T1–T5 | 100% |
+| Loop coverage (0, 1, N for L1) | 3 (T1, T2/T3, T4/T5) | T1–T5 | 100% |
+| Path coverage | Not feasible (combinatorial explosion due to loop) | N/A | N/A |
 
 
 ## 4 `NotificationService.count_unread_message_notifications_by_report`
