@@ -462,21 +462,111 @@ The following **3 tests** achieve 100% node, edge, MCC, and loop coverage. T3 al
 
 ### Control Flow Graph
 
-- ![](../data/img/xxx.xxx)
+![](../../data/img/update_user_cfg.png)
 
 ### Atomic Conditions
 
+| ID | Atomic condition | Meaning |
+| :-- | :-- | :-- |
+| C1 | `"username" in payload` | payload includes a username update |
+| C2 | `payload["username"] != user.username` | new username differs from current username |
+| C3 | `existing_username_user is not None` | another user with that username exists |
+| C4 | `existing_username_user.id != user.id` | found username belongs to a different user |
+| C5 | `"email" in payload` | payload includes an email update |
+| C6 | `payload["email"] != user.email` | new email differs from current email |
+| C7 | `existing_email_user is not None` | another user with that email exists |
+| C8 | `existing_email_user.id != user.id` | found email belongs to a different user |
+| C9 | `"role" in payload` | payload includes a role update |
+| C10 | `"category_id" in payload` | payload includes a category update |
+| C11 | `category is not None` | resolved category exists |
+| C12 | `"is_active" in payload` | payload includes an active flag update |
+| C13 | `"email_notifications_enabled" in payload` | payload includes an email notification flag update |
+
 ### Structural Lower Bound
+
+There are no loops in this method, but there are several independent branches. A practical lower bound for strong structural coverage is **5 tests**, because the suite must cover:
+
+- the normal successful path,
+- the duplicate-username exception path,
+- the duplicate-email exception path,
+- the role parsing plus valid category resolution path,
+- the category resolution path where no category is found.
 
 ### Node Coverage
 
+To achieve 100% node coverage, the suite must exercise:
+
+- the normal update path,
+- the username conflict branch,
+- the email conflict branch,
+- the role parsing branch,
+- the category resolution branch with both successful and missing category resolution.
+
+This is achieved by the proposed suite **WU1–WU5**.
+
 ### Edge Coverage
+
+To achieve 100% edge coverage, the suite must traverse both true and false outcomes of the relevant decisions:
+
+- username present / not present,
+- username changed / unchanged,
+- duplicate username detected / not detected,
+- email present / not present,
+- email changed / unchanged,
+- duplicate email detected / not detected,
+- role present / not present,
+- category present / not present,
+- category found / not found,
+- `is_active` present / not present,
+- `email_notifications_enabled` present / not present.
+
+The proposed suite **WU1–WU5** covers these meaningful branch alternatives.
 
 ### Condition Coverage
 
+| Condition(s) covered | Covered by |
+| :-- | :-- |
+| C1=true, C2=true, C3=false | WU1 |
+| C1=true, C2=true, C3=true, C4=true | WU2 |
+| C1=false | WU3, WU4, WU5 |
+| C5=true, C6=true, C7=false | WU1 |
+| C5=true, C6=true, C7=true, C8=true | WU3 |
+| C5=false | WU2, WU4, WU5 |
+| C9=true | WU4 |
+| C9=false | WU1, WU2, WU3, WU5 |
+| C10=true, C11=true | WU4 |
+| C10=true, C11=false | WU5 |
+| C10=false | WU1, WU2, WU3 |
+| C12=true, C13=true | WU1 |
+| C12=false, C13=false | WU2, WU3, WU4, WU5 |
+
+This is sufficient for full simple condition coverage.
+
 ### Loop Coverage
+
+Not applicable, because `update_user` contains no loops.
 
 ### Path Coverage
 
+Full path coverage is feasible because there are no loops, but the number of paths grows due to the independent optional branches in `payload`. The relevant execution paths are:
+
+- **P1**: successful update with trimming and boolean flag conversion,
+- **P2**: duplicate username detected, `ValidationError` raised,
+- **P3**: duplicate email detected, `ValidationError` raised,
+- **P4**: role provided, parsed, and category resolved successfully,
+- **P5**: category provided, resolution returns `None`, so `category_id` becomes `None`.
+
+These paths are covered by the proposed suite.
+
 ### Minimal Suite Test
+
+| Test ID | Purpose |
+| :------ | :------ |
+| **WU1** | successful update of textual fields and boolean flags |
+| **WU2** | duplicate username raises `ValidationError` |
+| **WU3** | duplicate email raises `ValidationError` |
+| **WU4** | role is parsed and category is resolved successfully |
+| **WU5** | category resolution returns `None` |
+
+The suite **WU1–WU5** provides full node coverage, full edge coverage, full simple condition coverage, no loop coverage requirement, and strong path coverage over the meaningful execution paths of the method.
 
