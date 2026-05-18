@@ -149,7 +149,7 @@
                   "});",
                   "pm.test('initial status is PENDING_APPROVAL', function () {",
                   "    const data = pm.response.json();",
-                  "    pm.expect(data.status.toLowerCase()).to.equal('pending_approval');",
+                  "    pm.expect(String(data.status)).to.equal('Pending Approval');",
                   "});",
                   "pm.test('captures report id for subsequent requests', function () {",
                   "    const data = pm.response.json();",
@@ -1621,11 +1621,11 @@
                   "        pm.environment.set('public_report_id', String(items[0].id));",
                   "    }",
                   "});",
-                  "pm.test('no PENDING_APPROVAL or REJECTED in the list', function () {",
+                  "pm.test('no Pending Approval or Rejected in the list', function () {",
                   "    const items = pm.response.json();",
                   "    items.forEach(function (r) {",
-                  "        const s = String(r.status).toLowerCase();",
-                  "        pm.expect(['pending_approval', 'rejected']).to.not.include(s);",
+                  "        const s = String(r.status);",
+                  "        pm.expect(['Pending Approval', 'Rejected']).to.not.include(s);",
                   "    });",
                   "});"
                 ]
@@ -1714,12 +1714,12 @@
           ]
         },
         {
-          "name": "24. filter by status=IN_PROGRESS",
+          "name": "24. filter by status=In Progress",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/reports?status=IN_PROGRESS",
+              "raw": "{{base_url}}/reports?status=In Progress",
               "host": [
                 "{{base_url}}"
               ],
@@ -1729,7 +1729,7 @@
               "query": [
                 {
                   "key": "status",
-                  "value": "IN_PROGRESS"
+                  "value": "In Progress"
                 }
               ]
             }
@@ -1742,10 +1742,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
-                  "pm.test('every returned report has status IN_PROGRESS', function () {",
+                  "pm.test('every returned report has status In Progress', function () {",
                   "    const items = pm.response.json();",
                   "    items.forEach(function (r) {",
-                  "        pm.expect(String(r.status).toLowerCase()).to.equal('in_progress');",
+                  "        pm.expect(String(r.status)).to.equal('In Progress');",
                   "    });",
                   "});"
                 ]
@@ -1754,12 +1754,12 @@
           ]
         },
         {
-          "name": "25. status=REJECTED \u2192 empty list (REJECTED is never public)",
+          "name": "25. status=Rejected \u2192 empty list (Rejected is never public)",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/reports?status=REJECTED",
+              "raw": "{{base_url}}/reports?status=Rejected",
               "host": [
                 "{{base_url}}"
               ],
@@ -1769,7 +1769,7 @@
               "query": [
                 {
                   "key": "status",
-                  "value": "REJECTED"
+                  "value": "Rejected"
                 }
               ]
             }
@@ -2048,7 +2048,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/reports?category_id={{category_id_active}}&status=IN_PROGRESS&sort=asc",
+              "raw": "{{base_url}}/reports?category_id={{category_id_active}}&status=In Progress&sort=asc",
               "host": [
                 "{{base_url}}"
               ],
@@ -2062,7 +2062,7 @@
                 },
                 {
                   "key": "status",
-                  "value": "IN_PROGRESS"
+                  "value": "In Progress"
                 },
                 {
                   "key": "sort",
@@ -2084,7 +2084,7 @@
                   "    const target_cat = pm.environment.get('category_id_active');",
                   "    items.forEach(function (r) {",
                   "        pm.expect(String(r.category.id)).to.equal(String(target_cat));",
-                  "        pm.expect(String(r.status).toLowerCase()).to.equal('in_progress');",
+                  "        pm.expect(String(r.status)).to.equal('In Progress');",
                   "    });",
                   "});"
                 ]
@@ -2169,8 +2169,8 @@
                   "    pm.expect(data).to.have.property('status_history').that.is.an('array');",
                   "});",
                   "pm.test('status is a public-visible value', function () {",
-                  "    const s = String(pm.response.json().status).toLowerCase();",
-                  "    pm.expect(['assigned', 'in_progress', 'suspended', 'resolved']).to.include(s);",
+                  "    const s = String(pm.response.json().status);",
+                  "    pm.expect(['Assigned', 'In Progress', 'Suspended', 'Resolved']).to.include(s);",
                   "});"
                 ]
               }

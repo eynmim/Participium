@@ -191,13 +191,14 @@ class TestAdminStatistics:
     def test_reports_by_status_counts_every_status(self, statistics_service, seeded_data):
         result = statistics_service.admin_statistics()
 
+        # ReportStatus enum values are title-cased strings, e.g. "In Progress".
         assert result["reports_by_status"] == {
-            "pending_approval": 1,
-            "assigned": 1,
-            "in_progress": 1,
-            "suspended": 1,
-            "resolved": 1,
-            "rejected": 1,
+            "Pending Approval": 1,
+            "Assigned": 1,
+            "In Progress": 1,
+            "Suspended": 1,
+            "Resolved": 1,
+            "Rejected": 1,
         }
 
     def test_reports_by_type_counts_all_reports_regardless_of_status(
