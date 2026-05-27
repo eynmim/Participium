@@ -1,0 +1,2279 @@
+{
+  "info": {
+    "_postman_id": "participium-reports-standalone",
+    "name": "Participium - Reports (Person 2 standalone)",
+    "description": "Standalone Postman collection for Person 2's slice (Create Report + Public Reports).\n\n**Self-contained.** Does NOT depend on any other person's folder, environment, or variables.\n\nRun order: Setup \u2192 Create Report \u2192 Public Reports \u2192 Cleanup.\n\nBefore running: in Postman, attach a JPG file to the `photos` field of Create Report requests #1, #2, #3, #4 (single file each), #5 (three files), #19 (one file), and #20 (four files). All other validation-error requests can be left without attached files since they are expected to fail anyway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "1. Login as citizen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{citizen_email}}\",\n  \"password\": \"{{citizen_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Logs in with the seeded citizen credentials. Required by every Create Report request."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('login returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('user has a session cookie', function () {",
+                  "    pm.expect(pm.cookies.count()).to.be.above(0);",
+                  "});",
+                  "const data = pm.response.json();",
+                  "if (data && data.id) {",
+                  "    pm.collectionVariables.set('citizen_user_id', String(data.id));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Create Report",
+      "item": [
+        {
+          "name": "1. basic success (1 photo)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "description": "Citizen submits a normal report with one photo. Attach an image to `photos` in Postman before running."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201 Created', function () { pm.response.to.have.status(201); });",
+                  "pm.test('response has ReportDetail shape', function () {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d).to.have.property('id').that.is.a('number');",
+                  "    pm.expect(d).to.have.property('title');",
+                  "    pm.expect(d).to.have.property('status');",
+                  "    pm.expect(d).to.have.property('latitude').that.is.a('number');",
+                  "    pm.expect(d).to.have.property('longitude').that.is.a('number');",
+                  "    pm.expect(d).to.have.property('photos').that.is.an('array');",
+                  "    pm.expect(d.photos.length).to.be.at.least(1);",
+                  "    pm.expect(d.photos.length).to.be.at.most(3);",
+                  "});",
+                  "pm.test('initial status is Pending Approval', function () {",
+                  "    pm.expect(String(pm.response.json().status)).to.equal('Pending Approval');",
+                  "});",
+                  "const d = pm.response.json();",
+                  "// Track every created report id for cleanup at the end.",
+                  "const ids = JSON.parse(pm.collectionVariables.get('created_report_ids') || '[]');",
+                  "ids.push(d.id);",
+                  "pm.collectionVariables.set('created_report_ids', JSON.stringify(ids));",
+                  "pm.collectionVariables.set('last_report_id', String(d.id));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. anonymous report",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "true",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('is_anonymous flag is true', function () {",
+                  "    pm.expect(pm.response.json().is_anonymous).to.equal(true);",
+                  "});",
+                  "const d = pm.response.json();",
+                  "const ids = JSON.parse(pm.collectionVariables.get('created_report_ids') || '[]');",
+                  "ids.push(d.id);",
+                  "pm.collectionVariables.set('created_report_ids', JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. coordinates as strings",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201 (coercion succeeded)', function () { pm.response.to.have.status(201); });",
+                  "pm.test('coordinates round-trip as numbers', function () {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.latitude).to.be.a('number');",
+                  "    pm.expect(d.longitude).to.be.a('number');",
+                  "});",
+                  "const d = pm.response.json();",
+                  "const ids = JSON.parse(pm.collectionVariables.get('created_report_ids') || '[]');",
+                  "ids.push(d.id);",
+                  "pm.collectionVariables.set('created_report_ids', JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. category_id as string",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', function () { pm.response.to.have.status(201); });",
+                  "const d = pm.response.json();",
+                  "const ids = JSON.parse(pm.collectionVariables.get('created_report_ids') || '[]');",
+                  "ids.push(d.id);",
+                  "pm.collectionVariables.set('created_report_ids', JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. exactly 3 photos (boundary)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 201', function () { pm.response.to.have.status(201); });",
+                  "pm.test('all three photos stored', function () {",
+                  "    pm.expect(pm.response.json().photos).to.have.lengthOf(3);",
+                  "});",
+                  "const d = pm.response.json();",
+                  "const ids = JSON.parse(pm.collectionVariables.get('created_report_ids') || '[]');",
+                  "ids.push(d.id);",
+                  "pm.collectionVariables.set('created_report_ids', JSON.stringify(ids));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. no photos \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. missing category_id \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. malformed category_id \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "abc",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. unknown category_id \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_unknown}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. inactive category \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_inactive}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. missing title \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. missing description \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13. empty title \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14. empty description \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15. missing latitude \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16. missing longitude \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17. non-numeric latitude \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "abc",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18. non-numeric longitude \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "abc",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19. photo without filename \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20. four photos (>3) \u2192 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Broken streetlight",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Light out for a week",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}",
+                  "type": "text"
+                },
+                {
+                  "key": "latitude",
+                  "value": "45.4654",
+                  "type": "text"
+                },
+                {
+                  "key": "longitude",
+                  "value": "9.1859",
+                  "type": "text"
+                },
+                {
+                  "key": "is_anonymous",
+                  "value": "false",
+                  "type": "text"
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "photos",
+                  "value": "",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 400', function () { pm.response.to.have.status(400); });",
+                  "pm.test('error message present', function () {",
+                  "    pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Public Reports",
+      "item": [
+        {
+          "name": "21. list public reports (no filters)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is a JSON array', function () { pm.expect(pm.response.json()).to.be.an('array'); });",
+                  "const items = pm.response.json();",
+                  "if (items.length > 0) {",
+                  "    pm.collectionVariables.set('first_public_report_id', String(items[0].id));",
+                  "}",
+                  "pm.test('no Pending Approval or Rejected in the list', function () {",
+                  "    items.forEach(function (r) {",
+                  "        pm.expect(['Pending Approval', 'Rejected']).to.not.include(String(r.status));",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22. filter by category_id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?category_id={{category_id_active}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('every report has the requested category', function () {",
+                  "    const items = pm.response.json();",
+                  "    const target = pm.collectionVariables.get('category_id_active');",
+                  "    items.forEach(function (r) {",
+                  "        pm.expect(String(r.category.id)).to.equal(String(target));",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23. unknown category_id \u2192 []",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?category_id={{category_id_unknown}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_unknown}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('empty array', function () { pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24. filter by status=In Progress",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?status=In Progress",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "In Progress"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('every report has status In Progress', function () {",
+                  "    pm.response.json().forEach(function (r) {",
+                  "        pm.expect(String(r.status)).to.equal('In Progress');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "25. status=Rejected \u2192 []",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?status=Rejected",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "Rejected"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('empty array (Rejected is never public)', function () {",
+                  "    pm.expect(pm.response.json()).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26. filter by date_from",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?date_from=2024-01-01",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2024-01-01"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('all reports created on/after date_from', function () {",
+                  "    const cutoff = new Date('2024-01-01').getTime();",
+                  "    pm.response.json().forEach(function (r) {",
+                  "        pm.expect(new Date(r.created_at).getTime()).to.be.at.least(cutoff);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "27. filter by date_to",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?date_to=2024-12-31",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "date_to",
+                  "value": "2024-12-31"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('all reports created on/before date_to', function () {",
+                  "    const cutoff = new Date('2024-12-31T23:59:59Z').getTime();",
+                  "    pm.response.json().forEach(function (r) {",
+                  "        pm.expect(new Date(r.created_at).getTime()).to.be.at.most(cutoff);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "28. date_from == date_to (single-day window)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?date_from=2024-06-01&date_to=2024-06-01",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2024-06-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2024-06-01"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('response is an array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "29. inverted range \u2192 []",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?date_from=2025-01-01&date_to=2024-01-01",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "date_from",
+                  "value": "2025-01-01"
+                },
+                {
+                  "key": "date_to",
+                  "value": "2024-01-01"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('empty array (inverted range)', function () { pm.expect(pm.response.json()).to.eql([]); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "30. sort=asc (oldest first)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?sort=asc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "asc"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('created_at ascending', function () {",
+                  "    const items = pm.response.json();",
+                  "    for (let i = 1; i < items.length; i++) {",
+                  "        pm.expect(new Date(items[i-1].created_at).getTime()).to.be.at.most(new Date(items[i].created_at).getTime());",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "31. sort=desc (newest first)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?sort=desc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "desc"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('created_at descending', function () {",
+                  "    const items = pm.response.json();",
+                  "    for (let i = 1; i < items.length; i++) {",
+                  "        pm.expect(new Date(items[i-1].created_at).getTime()).to.be.at.least(new Date(items[i].created_at).getTime());",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "32. combined filters (category + status + sort)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports?category_id={{category_id_active}}&status=In Progress&sort=asc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "category_id",
+                  "value": "{{category_id_active}}"
+                },
+                {
+                  "key": "status",
+                  "value": "In Progress"
+                },
+                {
+                  "key": "sort",
+                  "value": "asc"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('every report satisfies all constraints', function () {",
+                  "    const target = pm.collectionVariables.get('category_id_active');",
+                  "    pm.response.json().forEach(function (r) {",
+                  "        pm.expect(String(r.category.id)).to.equal(String(target));",
+                  "        pm.expect(String(r.status)).to.equal('In Progress');",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "33. CSV export",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports/export",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports",
+                "export"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('content-type is CSV', function () {",
+                  "    const ct = pm.response.headers.get('Content-Type') || '';",
+                  "    pm.expect(ct.toLowerCase()).to.include('csv');",
+                  "});",
+                  "pm.test('attachment header present', function () {",
+                  "    const cd = pm.response.headers.get('Content-Disposition') || '';",
+                  "    pm.expect(cd.toLowerCase()).to.include('attachment');",
+                  "});",
+                  "pm.test('header row includes id,title,category,status,created_at,latitude,longitude', function () {",
+                  "    const header = pm.response.text().split(/\\r?\\n/)[0].toLowerCase();",
+                  "    ['id','title','category','status','created_at','latitude','longitude'].forEach(function (col) {",
+                  "        pm.expect(header).to.include(col);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "34. detail of a public report",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports/{{first_public_report_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports",
+                "{{first_public_report_id}}"
+              ]
+            },
+            "description": "Uses `first_public_report_id` set by request #21. If the seed data has no public reports yet, request #21 won't capture an id and this request will hit `/reports/` which returns the list \u2014 adjust if needed."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('detail has id, status, photos, status_history', function () {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d).to.have.property('id');",
+                  "    pm.expect(d).to.have.property('status');",
+                  "    pm.expect(d).to.have.property('photos').that.is.an('array');",
+                  "    pm.expect(d).to.have.property('status_history').that.is.an('array');",
+                  "});",
+                  "pm.test('status is a public-visible value', function () {",
+                  "    pm.expect(['Assigned','In Progress','Suspended','Resolved']).to.include(String(pm.response.json().status));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35. pending report detail viewed without login \u2192 4xx",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports/{{last_report_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports",
+                "{{last_report_id}}"
+              ]
+            },
+            "description": "Pre-request logs out the citizen so this hits the unauthenticated path. `last_report_id` is set by request #1."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Step out of the citizen session before this request so we test the unauthenticated path.",
+                  "pm.sendRequest({",
+                  "    url: pm.collectionVariables.get('base_url') + '/auth/logout',",
+                  "    method: 'POST',",
+                  "}, function () {});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('returns 401/403/404 (pending reports are not public)', function () {",
+                  "    pm.expect([401, 403, 404]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cleanup",
+      "item": [
+        {
+          "name": "1. Re-login as citizen (for cleanup)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{citizen_email}}\",\n  \"password\": \"{{citizen_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Request #35 logged us out. Log back in so DELETE calls succeed."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged back in', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Logout citizen (final)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Final logout + reset of every collection-scoped variable this run created."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logout 200', function () { pm.response.to.have.status(200); });",
+                  "",
+                  "// Reset every variable this collection created so the next run starts clean.",
+                  "['citizen_user_id', 'last_report_id', 'first_public_report_id', 'created_report_ids']",
+                  "    .forEach(function (k) { pm.collectionVariables.set(k, ''); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5050/api/v1"
+    },
+    {
+      "key": "citizen_email",
+      "value": "citizen@example.com"
+    },
+    {
+      "key": "citizen_password",
+      "value": "Citizen123!"
+    },
+    {
+      "key": "category_id_active",
+      "value": "1"
+    },
+    {
+      "key": "category_id_inactive",
+      "value": "",
+      "description": "Set this to the id of an inactive category before running request #10. Leave empty to skip."
+    },
+    {
+      "key": "category_id_unknown",
+      "value": "9999"
+    },
+    {
+      "key": "citizen_user_id",
+      "value": ""
+    },
+    {
+      "key": "last_report_id",
+      "value": ""
+    },
+    {
+      "key": "first_public_report_id",
+      "value": ""
+    },
+    {
+      "key": "created_report_ids",
+      "value": "[]"
+    }
+  ]
+}
