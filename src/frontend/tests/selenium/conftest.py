@@ -1,7 +1,7 @@
 import pytest
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import WebDriverWait, Select
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.by import By
 
@@ -66,3 +66,70 @@ def login(driver, email, password):
 def logout(driver):
     driver.find_element(By.ID, "logout-button").click()
     wait_for(driver, "nav-login")
+
+def wait_visible(driver, element_id, timeout=TIMEOUT):
+    return WebDriverWait(driver, timeout).until(
+        EC.visibility_of_element_located((By.ID, element_id)),
+        message=f"Element with id '{element_id}' was not visible.",
+    )
+
+
+def wait_clickable(driver, element_id, timeout=TIMEOUT):
+    return WebDriverWait(driver, timeout).until(
+        EC.element_to_be_clickable((By.ID, element_id)),
+        message=f"Element with id '{element_id}' was not clickable.",
+    )
+
+
+def wait_row_with_text(driver, row_id_prefix, unique_text, timeout=TIMEOUT):
+    selector = f"[id^='{row_id_prefix}']"
+
+    def _find_row(drv):
+        for row in drv.find_elements(By.CSS_SELECTOR, selector):
+            if unique_text in row.text:
+                return row
+        return False
+
+    return WebDriverWait(driver, timeout).until(
+        _find_row,
+        message=f"No row with id prefix '{row_id_prefix}' contained '{unique_text}'.",
+    )
+
+
+def clear_and_type(element, value):
+    element.clear()
+    element.send_keys(value)
+
+
+def set_checkbox(element, checked):
+    if element.is_selected() != checked:
+        element.click()
+    assert element.is_selected() == checked
+
+
+def select_by_visible_text(element, text):
+    Select(element).select_by_visible_text(text)
+
+
+def click_when_ready(driver, element_id):
+    element = wait_clickable(driver, element_id)
+    driver.execute_script("arguments[0].scrollIntoView({block: 'center'});", element)
+    element.click()
+    return element
+
+
+def dom_id_suffix(element, prefix):
+    element_id = element.get_attribute("id")
+    assert element_id.startswith(prefix), (
+        f"Expected id prefix '{prefix}', got '{element_id}'."
+    )
+    return element_id[len(prefix):]
+
+
+def login_as_admin(driver):
+    login(driver, ADMIN_EMAIL, ADMIN_PASSWORD)
+    wait_visible(driver, "admin-page")
+
+
+def login_as_citizen(driver):
+    login(driver, CITIZEN_EMAIL, CITIZEN_PASSWORD)
