@@ -1,178 +1,87 @@
 import uuid
-
-from selenium import webdriver
+import pytest
 from selenium.webdriver.common.by import By
-from selenium.webdriver.common.keys import Keys
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import Select, WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
-
-BASE_URL = "http://localhost:5174"
-
-
-def create_driver():
-    driver = webdriver.Chrome()
-    driver.maximize_window()
-    return driver
+from conftest import BASE_URL, CITIZEN_EMAIL, CITIZEN_PASSWORD, OPERATOR_CATEGORY, TIMEOUT, wait_for, login
 
 
-def replace_text(element, value):
-    element.send_keys(Keys.CONTROL, "a")
-    element.send_keys(Keys.BACKSPACE)
-    element.send_keys(value)
+@pytest.mark.e2e
+def test_uc03_submit_report(driver, test_image):
+    """UC-03: Submit report - citizen creates a geo-located report with photo."""
+    login(driver, CITIZEN_EMAIL, CITIZEN_PASSWORD)
+
+    driver.get(BASE_URL + "/reports/new")
+    title = f"Test report {uuid.uuid4().hex[:6]}"
+
+    wait_for(driver, "report-title").send_keys(title)
+    driver.find_element(By.ID, "report-description").send_keys("Automated test description")
+    Select(driver.find_element(By.ID, "report-category")).select_by_visible_text(OPERATOR_CATEGORY)
+    driver.find_element(By.ID, "report-photos").send_keys(test_image)
+    driver.find_element(By.ID, "new-report-submit").click()
+
+    assert "Pending Approval" in wait_for(driver, "report-detail-status").text
 
 
-def login_as_citizen(driver):
-    driver.get(f"{BASE_URL}/login")
+@pytest.mark.e2e
+def test_uc03_submit_anonymous_report(driver, test_image):
+    """UC-03 + FR-05: Submit report marked anonymous - report is created successfully."""
+    login(driver, CITIZEN_EMAIL, CITIZEN_PASSWORD)
 
-    identifier = WebDriverWait(driver, 15).until(
-        EC.element_to_be_clickable((By.ID, "login-identifier"))
-    )
-    replace_text(identifier, "citizen@example.com")
+    driver.get(BASE_URL + "/reports/new")
 
-    password = driver.find_element(By.ID, "login-password")
-    replace_text(password, "Citizen123!")
+    wait_for(driver, "report-title").send_keys(f"Anon report {uuid.uuid4().hex[:6]}")
+    driver.find_element(By.ID, "report-description").send_keys("Anonymous test")
+    driver.find_element(By.ID, "report-anonymous").click()
+    driver.find_element(By.ID, "report-photos").send_keys(test_image)
+    driver.find_element(By.ID, "new-report-submit").click()
 
-    driver.find_element(By.ID, "login-submit").click()
+    assert wait_for(driver, "report-detail-title").is_displayed()
+    assert "Pending Approval" in wait_for(driver, "report-detail-status").text
+
+
+@pytest.mark.e2e
+def test_uc07_follow_report(driver):
+    """UC-07: Follow report - citizen follows a public report and the button toggles."""
+    login(driver, CITIZEN_EMAIL, CITIZEN_PASSWORD)
+
+    driver.get(BASE_URL)
+
+    wait_for(driver, "public-report-table-body")
 
     WebDriverWait(driver, 15).until(
-        lambda d: d.current_url is not None and "/dashboard" in d.current_url
+    lambda d: len(
+        d.find_elements(By.CSS_SELECTOR, "#public-report-table-body a")
+    ) > 0
     )
 
+    driver.find_element(
+        By.CSS_SELECTOR,
+        "#public-report-table-body a"
+    ).click()
+    
+    #wait_for(driver, "public-report-table-body")
+    #driver.find_element(By.CSS_SELECTOR, "#public-report-table-body a").click()
 
-def test_uc01_register_account():
-    driver = create_driver()
+    follow_btn = wait_for(driver, "follow-button")
+    initial_text = follow_btn.text
+    follow_btn.click()
 
-    try:
-        driver.get(f"{BASE_URL}/register")
-
-        unique = str(uuid.uuid4())[:8]
-
-        username = WebDriverWait(driver, 15).until(
-            EC.element_to_be_clickable((By.ID, "register-username"))
-        )
-        replace_text(username, f"user_{unique}")
-
-        replace_text(driver.find_element(By.ID, "register-first-name"), "Test")
-        replace_text(driver.find_element(By.ID, "register-last-name"), "Citizen")
-        replace_text(driver.find_element(By.ID, "register-email"), f"test_{unique}@mail.com")
-        replace_text(driver.find_element(By.ID, "register-password"), "Citizen123!")
-
-        driver.find_element(By.ID, "register-submit").click()
-
-        WebDriverWait(driver, 15).until(
-            lambda d: d.find_elements(By.ID, "register-success")
-            or d.find_elements(By.ID, "register-error")
-        )
-
-        assert (
-            driver.find_elements(By.ID, "register-success")
-            or driver.find_elements(By.ID, "register-error")
-        )
-
-    finally:
-        driver.quit()
+    expected = "Unfollow report" if "Follow report" == initial_text else "Follow report"
+    WebDriverWait(driver, TIMEOUT).until(
+        EC.text_to_be_present_in_element((By.ID, "follow-button"), expected)
+    )
+    assert driver.find_element(By.ID, "follow-button").text == expected
 
 
-def test_uc05_login_citizen():
-    driver = create_driver()
+@pytest.mark.e2e
+def test_uc15_manage_profile(driver):
+    """UC-15: Manage citizen profile - toggle email notification preference and save."""
+    login(driver, CITIZEN_EMAIL, CITIZEN_PASSWORD)
 
-    try:
-        login_as_citizen(driver)
+    driver.get(BASE_URL + "/dashboard")
+    wait_for(driver, "profile-email-notifications").click()
+    driver.find_element(By.ID, "profile-save").click()
 
-        WebDriverWait(driver, 15).until(
-            EC.presence_of_element_located((By.ID, "dashboard-page"))
-        )
-
-        assert "dashboard" in driver.current_url
-
-    finally:
-        driver.quit()
-
-
-def test_uc06_logout_citizen():
-    driver = create_driver()
-
-    try:
-        login_as_citizen(driver)
-
-        logout_button = WebDriverWait(driver, 15).until(
-            EC.element_to_be_clickable((By.ID, "logout-button"))
-        )
-        logout_button.click()
-
-        WebDriverWait(driver, 15).until(
-            EC.presence_of_element_located((By.ID, "nav-login"))
-        )
-
-    finally:
-        driver.quit()
-
-
-def test_uc08_update_profile():
-    driver = create_driver()
-
-    try:
-        login_as_citizen(driver)
-
-        first_name = WebDriverWait(driver, 15).until(
-            EC.element_to_be_clickable((By.ID, "profile-first-name"))
-        )
-        replace_text(first_name, "Marco")
-
-        last_name = driver.find_element(By.ID, "profile-last-name")
-        replace_text(last_name, "Citizen")
-
-        driver.find_element(By.ID, "profile-save").click()
-
-        WebDriverWait(driver, 15).until(
-            lambda d: d.find_elements(By.ID, "profile-success")
-            or d.find_elements(By.ID, "dashboard-error")
-        )
-
-        assert driver.find_element(By.ID, "profile-first-name").get_attribute("value") == "Marco"
-        assert driver.find_element(By.ID, "profile-last-name").get_attribute("value") == "Citizen"
-
-    finally:
-        driver.quit()
-
-
-def test_uc07_uc09_uc10_create_report_form():
-    driver = create_driver()
-
-    try:
-        login_as_citizen(driver)
-
-        driver.get(f"{BASE_URL}/reports/new")
-
-        title = WebDriverWait(driver, 15).until(
-            EC.element_to_be_clickable((By.ID, "report-title"))
-        )
-        replace_text(title, "Broken street light Selenium Test")
-
-        description = driver.find_element(By.ID, "report-description")
-        replace_text(description, "Automated citizen selenium report")
-
-        latitude = driver.find_element(By.ID, "report-latitude")
-        replace_text(latitude, "45.0703")
-
-        longitude = driver.find_element(By.ID, "report-longitude")
-        replace_text(longitude, "7.6869")
-
-        category = WebDriverWait(driver, 15).until(
-            EC.element_to_be_clickable((By.ID, "report-category"))
-        )
-        category.click()
-
-        options = driver.find_elements(By.TAG_NAME, "option")
-        if len(options) > 1:
-            options[1].click()
-
-        assert driver.find_element(By.ID, "new-report-form").is_displayed()
-        assert driver.find_element(By.ID, "report-title").get_attribute("value") == "Broken street light Selenium Test"
-        assert driver.find_element(By.ID, "report-description").get_attribute("value") == "Automated citizen selenium report"
-        assert driver.find_element(By.ID, "report-latitude").get_attribute("value") == "45.0703"
-        assert driver.find_element(By.ID, "report-longitude").get_attribute("value") == "7.6869"
-
-    finally:
-        driver.quit()
+    assert wait_for(driver, "profile-success").is_displayed()
