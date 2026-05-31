@@ -10,8 +10,9 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from selenium.common.exceptions import NoSuchElementException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import Select, WebDriverWait
 
 from conftest import (
     ADMIN_EMAIL,
@@ -23,15 +24,15 @@ from conftest import (
     click_when_ready,
     dom_id_suffix,
     login,
-    select_by_visible_text,
     set_checkbox,
-    wait_row_with_text,
     wait_visible,
 )
 
 
 ADMIN_USER_ROW_PREFIX = "admin-user-row-"
 ADMIN_CATEGORY_ROW_PREFIX = "admin-category-row-"
+ADMIN_CATEGORY_NAME_PREFIX = "admin-category-name-"
+ADMIN_USER_EMAIL_PREFIX = "admin-user-email-"
 
 
 def unique_label(prefix: str) -> str:
@@ -43,6 +44,54 @@ def wait_text_contains(driver, element_id, expected_text, timeout=10):
         lambda drv: expected_text in drv.find_element(By.ID, element_id).text,
         message=f"Element '{element_id}' did not contain text '{expected_text}'.",
     )
+
+
+def wait_row_with_input_value(driver, input_id_prefix, expected_value, timeout=10):
+    """Find a table row by the value of an input inside it.
+
+    Selenium .text does not include the current value of <input> fields.
+    The admin categories/users tables store names and emails inside inputs,
+    so row.text cannot be used to locate newly created records.
+    """
+    selector = f"input[id^='{input_id_prefix}']"
+
+    def _find_row(drv):
+        for field in drv.find_elements(By.CSS_SELECTOR, selector):
+            if field.get_attribute("value") == expected_value:
+                return field.find_element(By.XPATH, "./ancestor::tr[1]")
+        return False
+
+    return WebDriverWait(driver, timeout).until(
+        _find_row,
+        message=(
+            f"No row contained an input with id prefix "
+            f"'{input_id_prefix}' and value '{expected_value}'."
+        ),
+    )
+
+
+def select_option(element, value_or_text):
+    """Select an option by value first, then visible text."""
+    select = Select(element)
+
+    try:
+        select.select_by_value(value_or_text)
+        return
+    except NoSuchElementException:
+        pass
+
+    try:
+        select.select_by_visible_text(value_or_text)
+        return
+    except NoSuchElementException:
+        pass
+
+    for option in select.options:
+        if option.text.strip().casefold() == str(value_or_text).casefold():
+            option.click()
+            return
+
+    raise AssertionError(f"Could not select option '{value_or_text}'.")
 
 
 def go_to_admin_page(driver):
@@ -60,7 +109,7 @@ def create_category_through_admin_ui(driver, category_name: str):
     click_when_ready(driver, "admin-new-category-submit")
 
     wait_text_contains(driver, "admin-success", "Category created.")
-    return wait_row_with_text(driver, ADMIN_CATEGORY_ROW_PREFIX, category_name)
+    return wait_row_with_input_value(driver, ADMIN_CATEGORY_NAME_PREFIX, category_name)
 
 
 def create_operator_through_admin_ui(driver, username: str, email: str, category_name: str):
@@ -70,8 +119,8 @@ def create_operator_through_admin_ui(driver, username: str, email: str, category
     clear_and_type(driver.find_element(By.ID, "admin-new-user-email"), email)
     clear_and_type(driver.find_element(By.ID, "admin-new-user-password"), "Operator123!")
 
-    select_by_visible_text(driver.find_element(By.ID, "admin-new-user-role"), "Operator")
-    select_by_visible_text(driver.find_element(By.ID, "admin-new-user-category"), category_name)
+    select_option(driver.find_element(By.ID, "admin-new-user-role"), "operator")
+    select_option(driver.find_element(By.ID, "admin-new-user-category"), category_name)
 
     set_checkbox(driver.find_element(By.ID, "admin-new-user-active"), True)
     set_checkbox(driver.find_element(By.ID, "admin-new-user-email-notifications"), True)
@@ -79,11 +128,12 @@ def create_operator_through_admin_ui(driver, username: str, email: str, category
     click_when_ready(driver, "admin-new-user-submit")
 
     wait_text_contains(driver, "admin-success", "User created.")
-    return wait_row_with_text(driver, ADMIN_USER_ROW_PREFIX, email)
+    return wait_row_with_input_value(driver, ADMIN_USER_EMAIL_PREFIX, email)
 
 
 @pytest.mark.e2e
 def test_uc13_admin_can_view_private_statistics(driver):
+    """UC-13: Admin views private statistics from the admin panel."""
     go_to_admin_page(driver)
 
     assert wait_visible(driver, "admin-title").text == "Admin panel"
@@ -106,6 +156,7 @@ def test_uc13_admin_can_view_private_statistics(driver):
 
 @pytest.mark.e2e
 def test_uc14_admin_can_create_and_edit_category(driver):
+    """UC-14: Admin creates a category and edits its configuration through the UI."""
     go_to_admin_page(driver)
 
     category_name = unique_label("Selenium Category")
@@ -123,8 +174,11 @@ def test_uc14_admin_can_create_and_edit_category(driver):
     click_when_ready(driver, save_button_id)
 
     wait_text_contains(driver, "admin-success", f"Category #{category_id} updated.")
-
-    updated_row = wait_row_with_text(driver, ADMIN_CATEGORY_ROW_PREFIX, renamed_category)
+    updated_row = wait_row_with_input_value(
+        driver,
+        ADMIN_CATEGORY_NAME_PREFIX,
+        renamed_category,
+    )
 
     assert dom_id_suffix(updated_row, ADMIN_CATEGORY_ROW_PREFIX) == category_id
     assert driver.find_element(By.ID, active_input_id).is_selected() is True
@@ -132,6 +186,7 @@ def test_uc14_admin_can_create_and_edit_category(driver):
 
 @pytest.mark.e2e
 def test_uc14_admin_can_create_operator_and_update_access_settings(driver):
+    """UC-14: Admin manages user access settings, role, category, status, and notifications."""
     go_to_admin_page(driver)
 
     category_name = unique_label("Selenium Operator Category")
@@ -164,8 +219,8 @@ def test_uc14_admin_can_create_operator_and_update_access_settings(driver):
 
     assert driver.find_element(By.ID, email_input_id).get_attribute("value") == email
 
-    select_by_visible_text(driver.find_element(By.ID, role_id), "Operator")
-    select_by_visible_text(driver.find_element(By.ID, category_select_id), category_name)
+    select_option(driver.find_element(By.ID, role_id), "operator")
+    select_option(driver.find_element(By.ID, category_select_id), category_name)
 
     set_checkbox(driver.find_element(By.ID, active_id), True)
     set_checkbox(driver.find_element(By.ID, notifications_id), False)
@@ -173,8 +228,7 @@ def test_uc14_admin_can_create_operator_and_update_access_settings(driver):
     click_when_ready(driver, save_id)
 
     wait_text_contains(driver, "admin-success", f"User #{user_id} updated.")
-
-    updated_row = wait_row_with_text(driver, ADMIN_USER_ROW_PREFIX, email)
+    updated_row = wait_row_with_input_value(driver, ADMIN_USER_EMAIL_PREFIX, email)
 
     assert dom_id_suffix(updated_row, ADMIN_USER_ROW_PREFIX) == user_id
     assert driver.find_element(By.ID, first_name_id).get_attribute("value") == "Updated"

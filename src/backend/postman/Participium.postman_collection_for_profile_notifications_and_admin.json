@@ -1,0 +1,2794 @@
+{
+  "info": {
+    "_postman_id": "518f58d0-cad5-42ce-aa0e-d6a6c706988c",
+    "name": "Participium Person 5 - Profile, Notifications, Admin",
+    "description": "Standalone Person 5 Postman acceptance collection. Covers Profile, Notifications, and Admin endpoints. Dynamic variables are prefixed with p5_ so this environment can be merged with teammates' work without overwriting their generated IDs, usernames, emails, category names, report IDs, or notification IDs. Requires backend running at base_url and Postman's cookie jar enabled.\n\nFixed version: file-upload requests use explicit raw multipart bodies with a boundary, so the collection does not depend on local file paths when imported or merged.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "54677221",
+    "_collection_link": "https://go.postman.co/collection/54677221-518f58d0-cad5-42ce-aa0e-d6a6c706988c?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "00 - Person 5 Standalone Setup",
+      "item": [
+        {
+          "name": "P5 Setup - Initialize Unique Run Data and Health Check",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('p5_run_id')) {",
+                  "  const runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
+                  "  pm.environment.set('p5_run_id', runId);",
+                  "  pm.environment.set('p5_profile_username', 'p5_profile_' + runId);",
+                  "  pm.environment.set('p5_profile_email', 'p5_profile_' + runId + '@example.com');",
+                  "  pm.environment.set('p5_profile_password', 'Profile123!');",
+                  "  pm.environment.set('p5_profile_new_username', 'p5_profile_new_' + runId);",
+                  "  pm.environment.set('p5_notification_username', 'p5_notify_' + runId);",
+                  "  pm.environment.set('p5_notification_email', 'p5_notify_' + runId + '@example.com');",
+                  "  pm.environment.set('p5_notification_password', 'Notify123!');",
+                  "  pm.environment.set('p5_admin_category_name', 'P5 Category ' + runId);",
+                  "  pm.environment.set('p5_admin_category_renamed', 'P5 Category Updated ' + runId);",
+                  "  pm.environment.set('p5_admin_citizen_username', 'p5_admin_citizen_' + runId);",
+                  "  pm.environment.set('p5_admin_citizen_email', 'p5_admin_citizen_' + runId + '@example.com');",
+                  "  pm.environment.set('p5_admin_operator_username', 'p5_admin_operator_' + runId);",
+                  "  pm.environment.set('p5_admin_operator_email', 'p5_admin_operator_' + runId + '@example.com');",
+                  "  pm.environment.set('p5_admin_created_admin_username', 'p5_admin_admin_' + runId);",
+                  "  pm.environment.set('p5_admin_created_admin_email', 'p5_admin_admin_' + runId + '@example.com');",
+                  "  pm.environment.set('p5_delete_report_title', 'P5 Delete Account Report ' + runId);",
+                  "  pm.environment.set('p5_notification_report_title', 'P5 Notification Report ' + runId);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('health is ok and p5 variables initialized', function () {",
+                  "  pm.expect(data.status).to.eql('ok');",
+                  "  pm.expect(pm.environment.get('p5_run_id')).to.be.a('string').and.not.empty;",
+                  "  pm.expect(pm.environment.get('p5_profile_email')).to.match(/^p5_profile_/);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Initializes only p5_* dynamic variables. Safe to merge with other teammates environments."
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Login as Seeded Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_admin_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_admin_email}}\",\n  \"password\": \"{{p5_admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Read Active Category for Fixtures",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('active category list is usable', function () {",
+                  "  pm.expect(data).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(data[0]).to.include.keys(['id', 'name', 'is_active']);",
+                  "  pm.expect(data[0].is_active).to.eql(true);",
+                  "});",
+                  "pm.environment.set('p5_seed_category_id', data[0].id);",
+                  "pm.environment.set('p5_seed_category_name', data[0].name);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Create Profile Test Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('profile fixture citizen created', function () {",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.email).to.eql(pm.environment.get('p5_profile_email'));",
+                  "  pm.expect(data.role).to.eql('citizen');",
+                  "  pm.expect(data.is_active).to.eql(true);",
+                  "});",
+                  "pm.environment.set('p5_profile_user_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_profile_username}}\",\n  \"email\": \"{{p5_profile_email}}\",\n  \"password\": \"{{p5_profile_password}}\",\n  \"first_name\": \"Profile\",\n  \"last_name\": \"Citizen\",\n  \"role\": \"citizen\",\n  \"is_active\": true,\n  \"email_notifications_enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Create Notification Test Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('notification fixture citizen created', function () {",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.email).to.eql(pm.environment.get('p5_notification_email'));",
+                  "  pm.expect(data.role).to.eql('citizen');",
+                  "});",
+                  "pm.environment.set('p5_notification_user_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_notification_username}}\",\n  \"email\": \"{{p5_notification_email}}\",\n  \"password\": \"{{p5_notification_password}}\",\n  \"first_name\": \"Notify\",\n  \"last_name\": \"Citizen\",\n  \"role\": \"citizen\",\n  \"is_active\": true,\n  \"email_notifications_enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Logout Admin Before Citizen Fixture",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('logout message returned', function () { pm.expect(data.message).to.eql('Logged out.'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Login as Notification Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_citizen_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_notification_email}}\",\n  \"password\": \"{{p5_notification_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Create Report That Will Produce Notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('notification fixture report created as pending', function () {",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.title).to.eql(pm.environment.get('p5_notification_report_title'));",
+                  "  pm.expect(data.status).to.eql('Pending Approval');",
+                  "});",
+                  "pm.environment.set('p5_notification_report_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=P5BoundaryStandalone",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\n{{p5_notification_report_title}}\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\nReport used to create a status-change notification for Person 5 tests.\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"category_id\"\r\n\r\n{{p5_seed_category_id}}\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"latitude\"\r\n\r\n45.0703\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"longitude\"\r\n\r\n7.6869\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"is_anonymous\"\r\n\r\nfalse\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"photos\"; filename=\"p5-photo.txt\"\r\nContent-Type: image/png\r\n\r\nnot-a-real-image-but-valid-multipart-file-for-acceptance-testing\r\n--P5BoundaryStandalone--\r\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Logout Notification Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('logout message returned', function () { pm.expect(data.message).to.eql('Logged out.'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Login Admin to Assign Notification Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_admin_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_admin_email}}\",\n  \"password\": \"{{p5_admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Assign Notification Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('assignment creates published notification source', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_notification_report_id')));",
+                  "  pm.expect(data.status).to.eql('Assigned');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/operator/reports/{{p5_notification_report_id}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "operator",
+                "reports",
+                "{{p5_notification_report_id}}",
+                "assign"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Logout Admin Before Profile Report Fixture",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('logout message returned', function () { pm.expect(data.message).to.eql('Logged out.'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Login Profile Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_citizen_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_profile_email}}\",\n  \"password\": \"{{p5_profile_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Create Report for Delete Account Verification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('delete-account fixture report created', function () {",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.title).to.eql(pm.environment.get('p5_delete_report_title'));",
+                  "  pm.expect(data.reporter.id).to.eql(Number(pm.environment.get('p5_profile_user_id')));",
+                  "});",
+                  "pm.environment.set('p5_delete_report_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=P5BoundaryStandalone",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\n{{p5_delete_report_title}}\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\nReport should remain anonymized after the account is deleted.\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"category_id\"\r\n\r\n{{p5_seed_category_id}}\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"latitude\"\r\n\r\n45.4642\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"longitude\"\r\n\r\n9.1900\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"is_anonymous\"\r\n\r\nfalse\r\n--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"photos\"; filename=\"p5-photo.txt\"\r\nContent-Type: image/png\r\n\r\nnot-a-real-image-but-valid-multipart-file-for-acceptance-testing\r\n--P5BoundaryStandalone--\r\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/reports",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "P5 Setup - Logout Profile Citizen Before Profile Tests",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('logout message returned', function () { pm.expect(data.message).to.eql('Logged out.'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Creates only the resources needed by Person 5 through public HTTP API calls. No database shortcuts."
+    },
+    {
+      "name": "01 - Update Profile",
+      "item": [
+        {
+          "name": "Profile 00 - Login as Created Profile Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_citizen_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_profile_email}}\",\n  \"password\": \"{{p5_profile_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 01 - GET /users/me current user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('current profile belongs to created citizen', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_profile_user_id')));",
+                  "  pm.expect(data.email).to.eql(pm.environment.get('p5_profile_email'));",
+                  "  pm.expect(data.role).to.eql('citizen');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 02 - PUT /users/me no changes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('empty update preserves current user', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_profile_user_id')));",
+                  "  pm.expect(data.email).to.eql(pm.environment.get('p5_profile_email'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 03 - PUT /users/me username change",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('username changed', function () { pm.expect(data.username).to.eql(pm.environment.get('p5_profile_new_username')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_profile_new_username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 04 - PUT /users/me username already taken",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_notification_username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 05 - PUT /users/me same username no conflict",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('same username accepted', function () { pm.expect(data.username).to.eql(pm.environment.get('p5_profile_new_username')); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_profile_new_username}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 06 - PUT /users/me first and last name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('names updated', function () { pm.expect(data.first_name).to.eql('Mario'); pm.expect(data.last_name).to.eql('Rossi'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Mario\",\n  \"last_name\": \"Rossi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 07 - PUT /users/me disable email notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('email notifications disabled', function () { pm.expect(data.email_notifications_enabled).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email_notifications_enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 08 - PUT /users/me upload profile picture",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('profile picture path returned', function () {",
+                  "  pm.expect(data.profile_picture_path).to.be.a('string').and.not.empty;",
+                  "  pm.expect(data.profile_picture_url).to.be.a('string').and.include('/static/uploads/');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "multipart/form-data; boundary=P5BoundaryStandalone",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "--P5BoundaryStandalone\r\nContent-Disposition: form-data; name=\"profile_picture\"; filename=\"p5-profile.png\"\r\nContent-Type: image/png\r\n\r\nnot-a-real-image-but-valid-multipart-file-for-acceptance-testing\r\n--P5BoundaryStandalone--\r\n",
+              "options": {
+                "raw": {
+                  "language": "text"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 09 - DELETE /users/me delete account",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('account deletion returns message', function () { pm.expect(data.message).to.eql('Account deleted.'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 09b - Login Admin to Verify Deleted User Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_admin_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_admin_email}}\",\n  \"password\": \"{{p5_admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Profile 09c - GET deleted-user report verifies reporter anonymized",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('deleted citizen report is anonymized', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_delete_report_id')));",
+                  "  pm.expect(data.is_anonymous).to.eql(true);",
+                  "  pm.expect(data.reporter).to.be.an('object');",
+                  "  pm.expect(data.reporter.id).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports/{{p5_delete_report_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports",
+                "{{p5_delete_report_id}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Person 5 requests 1-9 plus verification of the anonymized report after account deletion."
+    },
+    {
+      "name": "02 - Notifications",
+      "item": [
+        {
+          "name": "Notifications 00 - Login as Notification Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_citizen_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_notification_email}}\",\n  \"password\": \"{{p5_notification_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications 10 - GET /users/me/notifications list",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('notifications list contains fixture status notification', function () {",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  const reportId = Number(pm.environment.get('p5_notification_report_id'));",
+                  "  const item = data.find(n => n.report_id === reportId && n.type === 'status_change');",
+                  "  pm.expect(item, 'expected notification for fixture report').to.be.an('object');",
+                  "  pm.expect(item.is_read).to.eql(false);",
+                  "  pm.environment.set('p5_notification_id', item.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/me/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "notifications"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications 11 - POST mark notification as read",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('notification marked read', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_notification_id')));",
+                  "  pm.expect(data.is_read).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/me/notifications/{{p5_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "notifications",
+                "{{p5_notification_id}}",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications 13 - POST unknown notification id returns 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', function () { pm.response.to.have.status(404); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/me/notifications/{{p5_invalid_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "notifications",
+                "{{p5_invalid_notification_id}}",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications 12 Setup - Login as Different Seeded Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_citizen_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_seed_citizen_email}}\",\n  \"password\": \"{{p5_seed_citizen_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notifications 12 - POST wrong user cannot mark notification",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', function () { pm.response.to.have.status(403); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/users/me/notifications/{{p5_notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "users",
+                "me",
+                "notifications",
+                "{{p5_notification_id}}",
+                "read"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Person 5 requests 10-13."
+    },
+    {
+      "name": "03 - Admin",
+      "item": [
+        {
+          "name": "Admin 00 - Login as Seeded Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('login response has user', function () {",
+                  "  pm.expect(data).to.have.property('message', 'Logged in.');",
+                  "  pm.expect(data.user).to.be.an('object');",
+                  "  pm.expect(data.user.role).to.eql(pm.environment.get('p5_admin_role'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{p5_admin_email}}\",\n  \"password\": \"{{p5_admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 14 - GET /admin/users list all users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('admin can list users and see seeded admin', function () {",
+                  "  pm.expect(data).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(data.some(u => u.email === pm.environment.get('p5_admin_email'))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 26 - POST /admin/categories create new category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('category created', function () {",
+                  "  pm.expect(data.id).to.be.a('number');",
+                  "  pm.expect(data.name).to.eql(pm.environment.get('p5_admin_category_name'));",
+                  "  pm.expect(data.is_active).to.eql(true);",
+                  "});",
+                  "pm.environment.set('p5_admin_category_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{p5_admin_category_name}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 15 - POST /admin/users create citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('admin-created citizen has correct role', function () {",
+                  "  pm.expect(data.id).to.be.a('number'); pm.expect(data.role).to.eql('citizen');",
+                  "  pm.expect(data.email).to.eql(pm.environment.get('p5_admin_citizen_email'));",
+                  "});",
+                  "pm.environment.set('p5_admin_citizen_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_admin_citizen_username}}\",\n  \"email\": \"{{p5_admin_citizen_email}}\",\n  \"password\": \"Citizen123!\",\n  \"first_name\": \"AdminCreated\",\n  \"last_name\": \"Citizen\",\n  \"role\": \"citizen\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 16 - POST /admin/users create operator with category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('operator created with category', function () {",
+                  "  pm.expect(data.id).to.be.a('number'); pm.expect(data.role).to.eql('operator');",
+                  "  pm.expect(data.category_id).to.eql(Number(pm.environment.get('p5_admin_category_id')));",
+                  "});",
+                  "pm.environment.set('p5_admin_operator_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_admin_operator_username}}\",\n  \"email\": \"{{p5_admin_operator_email}}\",\n  \"password\": \"Operator123!\",\n  \"first_name\": \"AdminCreated\",\n  \"last_name\": \"Operator\",\n  \"role\": \"operator\",\n  \"category_id\": \"{{p5_admin_category_id}}\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 17 - POST /admin/users create admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', function () { pm.response.to.have.status(201); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('admin user created', function () { pm.expect(data.role).to.eql('admin'); pm.expect(data.id).to.be.a('number'); });",
+                  "pm.environment.set('p5_admin_created_admin_id', data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_admin_created_admin_username}}\",\n  \"email\": \"{{p5_admin_created_admin_email}}\",\n  \"password\": \"Admin123!\",\n  \"first_name\": \"AdminCreated\",\n  \"last_name\": \"Admin\",\n  \"role\": \"admin\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 18 - POST /admin/users operator without category fails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"p5_operator_no_category_{{p5_run_id}}\",\n  \"email\": \"p5_operator_no_category_{{p5_run_id}}@example.com\",\n  \"password\": \"Operator123!\",\n  \"first_name\": \"No\",\n  \"last_name\": \"Category\",\n  \"role\": \"operator\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 19 - POST /admin/users invalid role fails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"p5_invalid_role_{{p5_run_id}}\",\n  \"email\": \"p5_invalid_role_{{p5_run_id}}@example.com\",\n  \"password\": \"User123!\",\n  \"first_name\": \"Invalid\",\n  \"last_name\": \"Role\",\n  \"role\": \"manager\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 20 - POST /admin/users duplicate username fails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{p5_admin_citizen_username}}\",\n  \"email\": \"p5_dup_username_{{p5_run_id}}@example.com\",\n  \"password\": \"Citizen123!\",\n  \"first_name\": \"Dup\",\n  \"last_name\": \"Username\",\n  \"role\": \"citizen\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 21 - POST /admin/users duplicate email fails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"p5_dup_email_{{p5_run_id}}\",\n  \"email\": \"{{p5_admin_citizen_email}}\",\n  \"password\": \"Citizen123!\",\n  \"first_name\": \"Dup\",\n  \"last_name\": \"Email\",\n  \"role\": \"citizen\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 22 - PUT /admin/users update basic fields",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('basic user fields updated', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_admin_citizen_id')));",
+                  "  pm.expect(data.first_name).to.eql('Updated');",
+                  "  pm.expect(data.last_name).to.eql('Citizen');",
+                  "  pm.expect(data.email_notifications_enabled).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Updated\",\n  \"last_name\": \"Citizen\",\n  \"email_notifications_enabled\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{p5_admin_citizen_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{p5_admin_citizen_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 23 - PUT /admin/users deactivate user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('created admin deactivated', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_admin_created_admin_id')));",
+                  "  pm.expect(data.is_active).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{p5_admin_created_admin_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{p5_admin_created_admin_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 24 - PUT /admin/users assign operator category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('operator category assignment persisted', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_admin_operator_id')));",
+                  "  pm.expect(data.role).to.eql('operator');",
+                  "  pm.expect(data.category_id).to.eql(Number(pm.environment.get('p5_admin_category_id')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"operator\",\n  \"category_id\": \"{{p5_admin_category_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{p5_admin_operator_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{p5_admin_operator_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 25 - GET /admin/categories list including inactive",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('admin categories list includes created category', function () {",
+                  "  pm.expect(data).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(data.some(c => c.id === Number(pm.environment.get('p5_admin_category_id')))).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 27 - POST /admin/categories empty name fails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 28 - POST /admin/categories duplicate name fails",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 400', function () { pm.response.to.have.status(400); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "pm.test('error response has message', expectErrorShape);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{p5_admin_category_name}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 29 - PUT /admin/categories rename",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('category renamed and active', function () {",
+                  "  pm.expect(data.id).to.eql(Number(pm.environment.get('p5_admin_category_id')));",
+                  "  pm.expect(data.name).to.eql(pm.environment.get('p5_admin_category_renamed'));",
+                  "  pm.expect(data.is_active).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{p5_admin_category_renamed}}\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/categories/{{p5_admin_category_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "categories",
+                "{{p5_admin_category_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 30 - PUT /admin/categories deactivate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('category deactivated', function () { pm.expect(data.is_active).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"is_active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/admin/categories/{{p5_admin_category_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "categories",
+                "{{p5_admin_category_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 31 - GET /admin/stats admin statistics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('admin stats contain expected sections', function () {",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(Object.keys(data).length).to.be.greaterThan(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/admin/stats",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "stats"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 32 - GET /stats/public public statistics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('public stats response is object', function () { pm.expect(data).to.be.an('object'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/stats/public",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "stats",
+                "public"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 33 - GET /meta/reference-data roles and statuses",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('reference data exposes roles and statuses', function () {",
+                  "  pm.expect(data.roles).to.include.members(['citizen', 'operator', 'admin']);",
+                  "  pm.expect(data.report_statuses).to.include.members(['Pending Approval', 'Assigned', 'In Progress', 'Suspended', 'Rejected', 'Resolved']);",
+                  "  pm.expect(data.public_report_statuses).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/meta/reference-data",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "meta",
+                "reference-data"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin 34 - GET /categories active categories only",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () { pm.response.to.have.status(200); });",
+                  "function json() { return pm.response.json(); }",
+                  "function expectErrorShape() {",
+                  "  const data = json();",
+                  "  pm.expect(data).to.be.an('object');",
+                  "  pm.expect(data).to.have.property('error');",
+                  "  pm.expect(data.error).to.be.a('string').and.not.empty;",
+                  "}",
+                  "const data = json();",
+                  "pm.test('public categories are active only and exclude deactivated p5 category', function () {",
+                  "  pm.expect(data).to.be.an('array');",
+                  "  pm.expect(data.every(c => c.is_active === true)).to.eql(true);",
+                  "  pm.expect(data.some(c => c.id === Number(pm.environment.get('p5_admin_category_id')))).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          },
+          "response": []
+        }
+      ],
+      "description": "Person 5 requests 14-34."
+    }
+  ]
+}
