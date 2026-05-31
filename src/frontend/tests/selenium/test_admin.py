@@ -49,9 +49,8 @@ def wait_text_contains(driver, element_id, expected_text, timeout=10):
 def wait_row_with_input_value(driver, input_id_prefix, expected_value, timeout=10):
     """Find a table row by the value of an input inside it.
 
-    Selenium .text does not include the current value of <input> fields.
-    The admin categories/users tables store names and emails inside inputs,
-    so row.text cannot be used to locate newly created records.
+    Selenium row.text does not include <input> values.
+    Admin category names and user emails are rendered inside inputs.
     """
     selector = f"input[id^='{input_id_prefix}']"
 
@@ -86,12 +85,23 @@ def select_option(element, value_or_text):
     except NoSuchElementException:
         pass
 
+    expected = str(value_or_text).strip().casefold()
+
     for option in select.options:
-        if option.text.strip().casefold() == str(value_or_text).casefold():
+        option_text = option.text.strip().casefold()
+        option_value = option.get_attribute("value").strip().casefold()
+
+        if option_text == expected or option_value == expected:
             option.click()
             return
 
-    raise AssertionError(f"Could not select option '{value_or_text}'.")
+    available = [
+        f"text={option.text!r}, value={option.get_attribute('value')!r}"
+        for option in select.options
+    ]
+    raise AssertionError(
+        f"Could not select option {value_or_text!r}. Available options: {available}"
+    )
 
 
 def go_to_admin_page(driver):
@@ -109,7 +119,12 @@ def create_category_through_admin_ui(driver, category_name: str):
     click_when_ready(driver, "admin-new-category-submit")
 
     wait_text_contains(driver, "admin-success", "Category created.")
-    return wait_row_with_input_value(driver, ADMIN_CATEGORY_NAME_PREFIX, category_name)
+
+    return wait_row_with_input_value(
+        driver,
+        ADMIN_CATEGORY_NAME_PREFIX,
+        category_name,
+    )
 
 
 def create_operator_through_admin_ui(driver, username: str, email: str, category_name: str):
@@ -128,7 +143,12 @@ def create_operator_through_admin_ui(driver, username: str, email: str, category
     click_when_ready(driver, "admin-new-user-submit")
 
     wait_text_contains(driver, "admin-success", "User created.")
-    return wait_row_with_input_value(driver, ADMIN_USER_EMAIL_PREFIX, email)
+
+    return wait_row_with_input_value(
+        driver,
+        ADMIN_USER_EMAIL_PREFIX,
+        email,
+    )
 
 
 @pytest.mark.e2e
@@ -174,6 +194,7 @@ def test_uc14_admin_can_create_and_edit_category(driver):
     click_when_ready(driver, save_button_id)
 
     wait_text_contains(driver, "admin-success", f"Category #{category_id} updated.")
+
     updated_row = wait_row_with_input_value(
         driver,
         ADMIN_CATEGORY_NAME_PREFIX,
@@ -186,7 +207,7 @@ def test_uc14_admin_can_create_and_edit_category(driver):
 
 @pytest.mark.e2e
 def test_uc14_admin_can_create_operator_and_update_access_settings(driver):
-    """UC-14: Admin manages user access settings, role, category, status, and notifications."""
+    """UC-14: Admin manages user role, category, active status, and notifications."""
     go_to_admin_page(driver)
 
     category_name = unique_label("Selenium Operator Category")
@@ -228,7 +249,12 @@ def test_uc14_admin_can_create_operator_and_update_access_settings(driver):
     click_when_ready(driver, save_id)
 
     wait_text_contains(driver, "admin-success", f"User #{user_id} updated.")
-    updated_row = wait_row_with_input_value(driver, ADMIN_USER_EMAIL_PREFIX, email)
+
+    updated_row = wait_row_with_input_value(
+        driver,
+        ADMIN_USER_EMAIL_PREFIX,
+        email,
+    )
 
     assert dom_id_suffix(updated_row, ADMIN_USER_ROW_PREFIX) == user_id
     assert driver.find_element(By.ID, first_name_id).get_attribute("value") == "Updated"
@@ -240,7 +266,7 @@ def test_uc14_admin_can_create_operator_and_update_access_settings(driver):
 
 @pytest.mark.e2e
 def test_uc14_admin_duplicate_category_shows_error(driver):
-    """UC-14 extension: Duplicate category configuration is rejected and reported."""
+    """UC-14 extension: Duplicate category creation is rejected."""
     go_to_admin_page(driver)
 
     category_name = unique_label("Selenium Duplicate Category")
