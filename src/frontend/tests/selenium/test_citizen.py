@@ -67,6 +67,7 @@ def test_uc07_follow_report(driver):
     follow_btn = wait_for(driver, "follow-button")
     initial_text = follow_btn.text
     follow_btn.click()
+    
 
     expected = "Unfollow report" if "Follow report" == initial_text else "Follow report"
     WebDriverWait(driver, TIMEOUT).until(
