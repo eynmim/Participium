@@ -2,10 +2,14 @@
   "info": {
     "_postman_id": "participium-p4-messaging-follow",
     "name": "P4 — Messaging & Follow",
-    "description": "Person 4 standalone collection: messaging (UC-11, UC-12) and follow/unfollow (UC-07).\n\nRun order: Setup → Messaging → Follow → Teardown.\n\nPrerequisites: backend at http://localhost:5050, Participium Local environment selected, cookie jar enabled, test_photo.png in src/backend/postman/.",
+    "description": "Person 4 standalone collection: messaging (UC-11, UC-12) and follow/unfollow (UC-07).\n\nRun order: Setup → Messaging → Follow → Teardown.\n\nPrerequisites: backend at http://localhost:5050, Participium Local environment selected, cookie jar enabled, test_photo.png in src/backend/postman/.\n\nRe-runnable without DB reset: each run generates unique identifiers (p4_run_id) and creates/deletes its own test citizen. No dependency on citizen2_* or operator_category_id environment variables.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
+    {
+      "key": "p4_run_id",
+      "value": ""
+    },
     {
       "key": "p4_main_report_id",
       "value": ""
@@ -17,6 +21,34 @@
     {
       "key": "p4_msg_count_before",
       "value": "0"
+    },
+    {
+      "key": "p4_citizen2_id",
+      "value": ""
+    },
+    {
+      "key": "p4_citizen2_username",
+      "value": ""
+    },
+    {
+      "key": "p4_citizen2_email",
+      "value": ""
+    },
+    {
+      "key": "p4_citizen2_password",
+      "value": ""
+    },
+    {
+      "key": "p4_operator_category_id",
+      "value": ""
+    },
+    {
+      "key": "p4_main_title",
+      "value": ""
+    },
+    {
+      "key": "p4_unassigned_title",
+      "value": ""
     }
   ],
   "item": [
@@ -24,7 +56,37 @@
       "name": "Setup",
       "item": [
         {
-          "name": "GET /health",
+          "name": "GET /health — initialize run",
+          "description": "Verifies backend reachability and initialises all p4_-prefixed collection variables for this run.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const ts = Date.now();",
+                  "pm.collectionVariables.set('p4_run_id',            String(ts));",
+                  "pm.collectionVariables.set('p4_citizen2_username',  'p4c2_' + ts);",
+                  "pm.collectionVariables.set('p4_citizen2_email',     'p4c2_' + ts + '@test.com');",
+                  "pm.collectionVariables.set('p4_citizen2_password',  'TestPass123!');",
+                  "pm.collectionVariables.set('p4_main_title',         'P4 Cracked pavement ' + ts);",
+                  "pm.collectionVariables.set('p4_unassigned_title',   'P4 Damaged bench '   + ts);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('backend healthy', () => pm.response.to.have.status(200));",
+                  "pm.test('p4_run_id generated', () => {",
+                  "    pm.expect(pm.collectionVariables.get('p4_run_id')).to.match(/^\\d+$/);",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
             "header": [],
@@ -38,21 +100,56 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET /categories — resolve operator category",
+          "description": "Dynamically resolves the 'Roads and Urban Furniture' category ID so no hardcoded value is needed in the environment.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 ok', () => pm.response.to.have.status(200));"
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('response is an array', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "const cats = pm.response.json();",
+                  "const cat  = cats.find(c => c.name === 'Roads and Urban Furniture' && c.is_active);",
+                  "pm.test('Roads and Urban Furniture category is active', () => pm.expect(cat).to.exist);",
+                  "if (cat) { pm.collectionVariables.set('p4_operator_category_id', String(cat.id)); }"
                 ]
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Login as admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in as admin', () => pm.response.to.have.status(200));",
+                  "pm.test('role is admin', () => pm.expect(pm.response.json().user.role).to.equal('admin'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -81,22 +178,29 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Create citizen2",
+          "description": "Creates a unique test citizen (p4c2_<run_id>) used for access-control assertions. Deleted in Teardown.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in as admin', () => pm.response.to.have.status(200));"
+                  "pm.test('citizen2 created', () => pm.response.to.have.status(201));",
+                  "pm.test('citizen2 shape ok', () => {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.id).to.be.a('number');",
+                  "    pm.expect(d.role).to.equal('citizen');",
+                  "    pm.expect(d.is_active).to.equal(true);",
+                  "    pm.collectionVariables.set('p4_citizen2_id', String(d.id));",
+                  "});"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Create citizen2",
-          "description": "Idempotent: accepts 201 on first run, 400 if already exists.",
           "request": {
             "method": "POST",
             "header": [
@@ -107,7 +211,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{citizen2_username}}\",\n  \"email\": \"{{citizen2_email}}\",\n  \"password\": \"{{citizen2_password}}\",\n  \"first_name\": \"Second\",\n  \"last_name\": \"Citizen\",\n  \"role\": \"citizen\",\n  \"is_active\": true,\n  \"email_notifications_enabled\": false\n}",
+              "raw": "{\n  \"username\": \"{{p4_citizen2_username}}\",\n  \"email\": \"{{p4_citizen2_email}}\",\n  \"password\": \"{{p4_citizen2_password}}\",\n  \"first_name\": \"Second\",\n  \"last_name\": \"Citizen\",\n  \"role\": \"citizen\",\n  \"is_active\": true,\n  \"email_notifications_enabled\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -125,21 +229,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Login as citizen",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('citizen2 created or already exists', () => pm.expect([201, 400]).to.include(pm.response.code));"
+                  "pm.test('logged in as citizen', () => pm.response.to.have.status(200));",
+                  "pm.test('role is citizen', () => pm.expect(pm.response.json().user.role).to.equal('citizen'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Login as citizen",
           "request": {
             "method": "POST",
             "header": [
@@ -168,22 +273,28 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Create main report",
+          "description": "Unique title per run. Uses p4_operator_category_id resolved above. Stored in p4_main_report_id.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in as citizen', () => pm.response.to.have.status(200));"
+                  "pm.test('report created', () => pm.response.to.have.status(201));",
+                  "pm.test('status is Pending Approval', () => pm.expect(pm.response.json().status).to.equal('Pending Approval'));",
+                  "pm.test('title matches', () => {",
+                  "    const expected = pm.collectionVariables.get('p4_main_title');",
+                  "    pm.expect(pm.response.json().title).to.equal(expected);",
+                  "});",
+                  "pm.collectionVariables.set('p4_main_report_id', String(pm.response.json().id));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Create main report",
-          "description": "Created in the operator category so it can be assigned. Stored in p4_main_report_id.",
           "request": {
             "method": "POST",
             "header": [],
@@ -192,7 +303,7 @@
               "formdata": [
                 {
                   "key": "title",
-                  "value": "P4 — Cracked pavement on Via Lagrange",
+                  "value": "{{p4_main_title}}",
                   "type": "text"
                 },
                 {
@@ -202,7 +313,7 @@
                 },
                 {
                   "key": "category_id",
-                  "value": "{{operator_category_id}}",
+                  "value": "{{p4_operator_category_id}}",
                   "type": "text"
                 },
                 {
@@ -237,6 +348,11 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Create unassigned report",
+          "description": "Stays PENDING_APPROVAL — used for follow and messaging negative tests. Stored in p4_unassigned_report_id.",
           "event": [
             {
               "listen": "test",
@@ -245,16 +361,11 @@
                 "exec": [
                   "pm.test('report created', () => pm.response.to.have.status(201));",
                   "pm.test('status is Pending Approval', () => pm.expect(pm.response.json().status).to.equal('Pending Approval'));",
-                  "pm.collectionVariables.set('p4_main_report_id', String(pm.response.json().id));"
+                  "pm.collectionVariables.set('p4_unassigned_report_id', String(pm.response.json().id));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Create unassigned report",
-          "description": "Stays PENDING_APPROVAL — used for follow/messaging negative tests.",
           "request": {
             "method": "POST",
             "header": [],
@@ -263,7 +374,7 @@
               "formdata": [
                 {
                   "key": "title",
-                  "value": "P4 — Damaged bench near playground",
+                  "value": "{{p4_unassigned_title}}",
                   "type": "text"
                 },
                 {
@@ -273,7 +384,7 @@
                 },
                 {
                   "key": "category_id",
-                  "value": "{{operator_category_id}}",
+                  "value": "{{p4_operator_category_id}}",
                   "type": "text"
                 },
                 {
@@ -308,22 +419,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Login as operator",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('report created', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('p4_unassigned_report_id', String(pm.response.json().id));"
+                  "pm.test('logged in as operator', () => pm.response.to.have.status(200));",
+                  "pm.test('role is operator', () => pm.expect(pm.response.json().user.role).to.equal('operator'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Login as operator",
           "request": {
             "method": "POST",
             "header": [
@@ -352,21 +463,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Assign main report",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in as operator', () => pm.response.to.have.status(200));"
+                  "pm.test('report assigned', () => pm.response.to.have.status(200));",
+                  "pm.test('status is Assigned', () => pm.expect(pm.response.json().status).to.equal('Assigned'));",
+                  "pm.test('report is now public', () => pm.expect(pm.response.json().is_public).to.equal(true));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Assign main report",
           "request": {
             "method": "POST",
             "header": [],
@@ -387,22 +500,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Logout",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('report assigned', () => pm.response.to.have.status(200));",
-                  "pm.test('status is Assigned', () => pm.expect(pm.response.json().status).to.equal('Assigned'));"
+                  "pm.test('logged out', () => pm.response.to.have.status(200));",
+                  "pm.test('response confirms logout', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Logout",
           "request": {
             "method": "POST",
             "header": [],
@@ -417,17 +530,6 @@
               ]
             }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('logged out', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
           "response": []
         }
       ]
@@ -438,6 +540,18 @@
       "item": [
         {
           "name": "Login as operator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in as operator', () => pm.response.to.have.status(200));",
+                  "pm.test('role is operator', () => pm.expect(pm.response.json().user.role).to.equal('operator'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -466,21 +580,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET messages (count before)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in', () => pm.response.to.have.status(200));"
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('response is array', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "pm.collectionVariables.set('p4_msg_count_before', pm.response.json().length);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET messages (count before)",
           "request": {
             "method": "GET",
             "header": [],
@@ -496,22 +612,30 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Operator sends message",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('p4_msg_count_before', pm.response.json().length);"
+                  "pm.test('201 created', () => pm.response.to.have.status(201));",
+                  "pm.test('message shape ok', () => {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.id).to.be.a('number');",
+                  "    pm.expect(d.body).to.be.a('string').and.not.empty;",
+                  "    pm.expect(d.report_id).to.equal(parseInt(pm.collectionVariables.get('p4_main_report_id'), 10));",
+                  "    pm.expect(d.sender.role).to.equal('operator');",
+                  "    pm.expect(d.recipient.role).to.equal('citizen');",
+                  "    pm.expect(d.created_at).to.be.a('string');",
+                  "});"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Operator sends message",
           "request": {
             "method": "POST",
             "header": [
@@ -541,29 +665,30 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET messages (verify count +1)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('201 created', () => pm.response.to.have.status(201));",
-                  "pm.test('message shape ok', () => {",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(d.id).to.be.a('number');",
-                  "    pm.expect(d.body).to.be.a('string').and.not.empty;",
-                  "    pm.expect(d.sender.role).to.equal('operator');",
-                  "    pm.expect(d.recipient.role).to.equal('citizen');",
-                  "    pm.expect(d.created_at).to.be.a('string');",
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('count increased by 1', () => {",
+                  "    const before = parseInt(pm.collectionVariables.get('p4_msg_count_before'), 10);",
+                  "    pm.expect(pm.response.json().length).to.equal(before + 1);",
+                  "});",
+                  "pm.test('messages have required fields', () => {",
+                  "    pm.response.json().forEach(m => {",
+                  "        pm.expect(m).to.have.all.keys('id', 'report_id', 'body', 'sender', 'recipient', 'created_at');",
+                  "    });",
                   "});"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET messages (verify count +1)",
           "request": {
             "method": "GET",
             "header": [],
@@ -579,25 +704,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Empty message body → 400",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "pm.test('count increased by 1', () => {",
-                  "    const before = parseInt(pm.collectionVariables.get('p4_msg_count_before'), 10);",
-                  "    pm.expect(pm.response.json().length).to.equal(before + 1);",
-                  "});"
+                  "pm.test('400 for empty body', () => pm.response.to.have.status(400));",
+                  "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Empty message body → 400",
           "request": {
             "method": "POST",
             "header": [
@@ -627,22 +749,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Whitespace body → 400",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('400 for empty body', () => pm.response.to.have.status(400));",
+                  "pm.test('400 for whitespace body', () => pm.response.to.have.status(400));",
                   "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Whitespace body → 400",
           "request": {
             "method": "POST",
             "header": [
@@ -672,22 +794,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Login as citizen",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('400 for whitespace body', () => pm.response.to.have.status(400));",
-                  "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
+                  "pm.test('logged in as citizen', () => pm.response.to.have.status(200));",
+                  "pm.test('role is citizen', () => pm.expect(pm.response.json().user.role).to.equal('citizen'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Login as citizen",
           "request": {
             "method": "POST",
             "header": [
@@ -716,36 +838,10 @@
               ]
             }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('logged in', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
           "response": []
         },
         {
           "name": "Citizen lists messages",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/reports/{{p4_main_report_id}}/messages",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "reports",
-                "{{p4_main_report_id}}",
-                "messages"
-              ]
-            }
-          },
           "event": [
             {
               "listen": "test",
@@ -763,10 +859,47 @@
               }
             }
           ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/reports/{{p4_main_report_id}}/messages",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports",
+                "{{p4_main_report_id}}",
+                "messages"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Citizen replies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 created', () => pm.response.to.have.status(201));",
+                  "pm.test('sender is citizen, recipient is operator/admin', () => {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.sender.role).to.equal('citizen');",
+                  "    pm.expect(['operator', 'admin']).to.include(d.recipient.role);",
+                  "});",
+                  "pm.test('reply has required fields', () => {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d.id).to.be.a('number');",
+                  "    pm.expect(d.body).to.be.a('string').and.not.empty;",
+                  "    pm.expect(d.created_at).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -796,26 +929,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Empty reply → 400",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('201 created', () => pm.response.to.have.status(201));",
-                  "pm.test('sender is citizen, recipient is operator/admin', () => {",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(d.sender.role).to.equal('citizen');",
-                  "    pm.expect(['operator', 'admin']).to.include(d.recipient.role);",
-                  "});"
+                  "pm.test('400 for empty reply', () => pm.response.to.have.status(400));",
+                  "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Empty reply → 400",
           "request": {
             "method": "POST",
             "header": [
@@ -845,23 +974,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "No operator in thread → 400",
+          "description": "The unassigned report has no operator in its history, so there is no recipient to resolve.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('400 for empty reply', () => pm.response.to.have.status(400));",
+                  "pm.test('400 no recipient', () => pm.response.to.have.status(400));",
                   "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "No operator in thread → 400",
-          "description": "The unassigned report has no operator in its history, so there is no recipient to resolve.",
           "request": {
             "method": "POST",
             "header": [
@@ -891,22 +1020,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Logout",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('400 no recipient', () => pm.response.to.have.status(400));",
-                  "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
+                  "pm.test('logged out', () => pm.response.to.have.status(200));",
+                  "pm.test('response confirms logout', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Logout",
           "request": {
             "method": "POST",
             "header": [],
@@ -921,21 +1050,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET messages (no auth) → 401",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged out', () => pm.response.to.have.status(200));"
+                  "pm.test('401 without auth', () => pm.response.to.have.status(401));",
+                  "pm.test('error message present', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET messages (no auth) → 401",
           "request": {
             "method": "GET",
             "header": [],
@@ -951,21 +1081,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "POST message (no auth) → 401",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('401 without auth', () => pm.response.to.have.status(401));"
+                  "pm.test('401 without auth', () => pm.response.to.have.status(401));",
+                  "pm.test('error message present', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "POST message (no auth) → 401",
           "request": {
             "method": "POST",
             "header": [
@@ -995,21 +1126,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Login as citizen2",
+          "description": "Uses p4_citizen2 credentials created in Setup — no dependency on environment citizen2_* variables.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('401 without auth', () => pm.response.to.have.status(401));"
+                  "pm.test('logged in as citizen2', () => pm.response.to.have.status(200));",
+                  "pm.test('role is citizen', () => pm.expect(pm.response.json().user.role).to.equal('citizen'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Login as citizen2",
           "request": {
             "method": "POST",
             "header": [
@@ -1020,7 +1153,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\"identifier\": \"{{citizen2_username}}\", \"password\": \"{{citizen2_password}}\"}",
+              "raw": "{\"identifier\": \"{{p4_citizen2_username}}\", \"password\": \"{{p4_citizen2_password}}\"}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1038,21 +1171,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET messages (unrelated citizen) → 403",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in as citizen2', () => pm.response.to.have.status(200));"
+                  "pm.test('403 for unrelated citizen', () => pm.response.to.have.status(403));",
+                  "pm.test('error message present', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET messages (unrelated citizen) → 403",
           "request": {
             "method": "GET",
             "header": [],
@@ -1068,21 +1202,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "POST message (unrelated citizen) → 403",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('403 for unrelated citizen', () => pm.response.to.have.status(403));"
+                  "pm.test('403 for unrelated citizen', () => pm.response.to.have.status(403));",
+                  "pm.test('error message present', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "POST message (unrelated citizen) → 403",
           "request": {
             "method": "POST",
             "header": [
@@ -1112,21 +1247,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Login as admin",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('403 for unrelated citizen', () => pm.response.to.have.status(403));"
+                  "pm.test('logged in as admin', () => pm.response.to.have.status(200));",
+                  "pm.test('role is admin', () => pm.expect(pm.response.json().user.role).to.equal('admin'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Login as admin",
           "request": {
             "method": "POST",
             "header": [
@@ -1155,22 +1291,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET messages (admin) → 200",
+          "description": "Admin can access any report thread regardless of category.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in as admin', () => pm.response.to.have.status(200));"
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('at least one message', () => pm.expect(pm.response.json().length).to.be.at.least(1));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET messages (admin) → 200",
-          "description": "Admin can access any report thread regardless of category.",
           "request": {
             "method": "GET",
             "header": [],
@@ -1186,22 +1323,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Logout",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "pm.test('at least one message', () => pm.expect(pm.response.json().length).to.be.at.least(1));"
+                  "pm.test('logged out', () => pm.response.to.have.status(200));",
+                  "pm.test('response confirms logout', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Logout",
           "request": {
             "method": "POST",
             "header": [],
@@ -1216,17 +1353,6 @@
               ]
             }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('logged out', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
           "response": []
         }
       ]
@@ -1237,6 +1363,18 @@
       "item": [
         {
           "name": "Login as citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in as citizen', () => pm.response.to.have.status(200));",
+                  "pm.test('role is citizen', () => pm.expect(pm.response.json().user.role).to.equal('citizen'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -1265,22 +1403,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Unfollow (pre-clean)",
+          "description": "Idempotent: ensures the citizen is not following the main report before the test sequence starts.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in', () => pm.response.to.have.status(200));"
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('not following after pre-clean', () => pm.expect(pm.response.json().is_followed_by_current_user).to.equal(false));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Unfollow (pre-clean)",
-          "description": "Idempotent: ensures the citizen is not following before the test sequence starts.",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -1296,6 +1435,10 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Follow report",
           "event": [
             {
               "listen": "test",
@@ -1303,15 +1446,17 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "pm.test('not following', () => pm.expect(pm.response.json().is_followed_by_current_user).to.equal(false));"
+                  "pm.test('response is a report object', () => {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d).to.have.property('id');",
+                  "    pm.expect(d).to.have.property('is_followed_by_current_user');",
+                  "    pm.expect(d.followers_count).to.be.a('number');",
+                  "});",
+                  "// Note: is_followed_by_current_user is verified via GET report below"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Follow report",
           "request": {
             "method": "POST",
             "header": [],
@@ -1331,6 +1476,10 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET report (verify followed)",
           "event": [
             {
               "listen": "test",
@@ -1338,20 +1487,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "pm.test('report shape ok', () => {",
-                  "    const d = pm.response.json();",
-                  "    pm.expect(d).to.have.property('id');",
-                  "    pm.expect(d).to.have.property('is_followed_by_current_user');",
-                  "    pm.expect(d).to.have.property('followers_count').that.is.a('number');",
+                  "pm.test('is_followed_by_current_user is true', () => {",
+                  "    pm.expect(pm.response.json().is_followed_by_current_user).to.equal(true);",
                   "});"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET report (verify followed)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1366,42 +1508,10 @@
               ]
             }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('is_followed_by_current_user is true', () => {",
-                  "    pm.expect(pm.response.json().is_followed_by_current_user).to.equal(true);",
-                  "});"
-                ]
-              }
-            }
-          ],
           "response": []
         },
         {
           "name": "Follow again (idempotent)",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": ""
-            },
-            "url": {
-              "raw": "{{base_url}}/reports/{{p4_main_report_id}}/follow",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "reports",
-                "{{p4_main_report_id}}",
-                "follow"
-              ]
-            }
-          },
           "event": [
             {
               "listen": "test",
@@ -1414,10 +1524,46 @@
               }
             }
           ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": ""
+            },
+            "url": {
+              "raw": "{{base_url}}/reports/{{p4_main_report_id}}/follow",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "reports",
+                "{{p4_main_report_id}}",
+                "follow"
+              ]
+            }
+          },
           "response": []
         },
         {
           "name": "Unfollow report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('response is a report object', () => {",
+                  "    const d = pm.response.json();",
+                  "    pm.expect(d).to.have.property('id');",
+                  "    pm.expect(d).to.have.property('is_followed_by_current_user');",
+                  "});",
+                  "// Note: is_followed_by_current_user is verified via GET report below"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "DELETE",
             "header": [],
@@ -1433,6 +1579,10 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET report (verify unfollowed)",
           "event": [
             {
               "listen": "test",
@@ -1440,17 +1590,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "pm.test('response has is_followed_by_current_user field', () => {",
-                  "    pm.expect(pm.response.json()).to.have.property('is_followed_by_current_user');",
+                  "pm.test('is_followed_by_current_user is false', () => {",
+                  "    pm.expect(pm.response.json().is_followed_by_current_user).to.equal(false);",
                   "});"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET report (verify unfollowed)",
           "request": {
             "method": "GET",
             "header": [],
@@ -1465,23 +1611,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Unfollow again (idempotent)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('is_followed_by_current_user is false', () => {",
-                  "    pm.expect(pm.response.json().is_followed_by_current_user).to.equal(false);",
-                  "});"
+                  "pm.test('200 ok (no-op)', () => pm.response.to.have.status(200));",
+                  "pm.test('still not following', () => pm.expect(pm.response.json().is_followed_by_current_user).to.equal(false));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Unfollow again (idempotent)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -1497,22 +1642,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Follow pending report → 400",
+          "description": "A report in Pending Approval status is not public; following it must be rejected.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 ok (no-op)', () => pm.response.to.have.status(200));",
-                  "pm.test('still not following', () => pm.expect(pm.response.json().is_followed_by_current_user).to.equal(false));"
+                  "pm.test('400 for pending report', () => pm.response.to.have.status(400));",
+                  "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Follow pending report → 400",
           "request": {
             "method": "POST",
             "header": [],
@@ -1532,22 +1678,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Follow unknown report → 404",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('400 for pending report', () => pm.response.to.have.status(400));",
-                  "pm.test('error field present', () => pm.expect(pm.response.json()).to.have.property('error'));"
+                  "pm.test('404 not found', () => pm.response.to.have.status(404));",
+                  "pm.test('error message present', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Follow unknown report → 404",
           "request": {
             "method": "POST",
             "header": [],
@@ -1567,21 +1713,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Logout",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('404 not found', () => pm.response.to.have.status(404));"
+                  "pm.test('logged out', () => pm.response.to.have.status(200));",
+                  "pm.test('response confirms logout', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Logout",
           "request": {
             "method": "POST",
             "header": [],
@@ -1596,21 +1743,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Follow (no auth) → 401",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged out', () => pm.response.to.have.status(200));"
+                  "pm.test('401 without auth', () => pm.response.to.have.status(401));",
+                  "pm.test('error message present', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Follow (no auth) → 401",
           "request": {
             "method": "POST",
             "header": [],
@@ -1630,21 +1778,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Login as operator",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('401 without auth', () => pm.response.to.have.status(401));"
+                  "pm.test('logged in as operator', () => pm.response.to.have.status(200));",
+                  "pm.test('role is operator', () => pm.expect(pm.response.json().user.role).to.equal('operator'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Login as operator",
           "request": {
             "method": "POST",
             "header": [
@@ -1673,22 +1822,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Follow (operator role) → 403",
+          "description": "Only citizens can follow reports.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in', () => pm.response.to.have.status(200));"
+                  "pm.test('403 for operator', () => pm.response.to.have.status(403));",
+                  "pm.test('error message present', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Follow (operator role) → 403",
-          "description": "Only citizens can follow reports.",
           "request": {
             "method": "POST",
             "header": [],
@@ -1708,21 +1858,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "GET my reports (as operator)",
+          "description": "Confirms the operator's own report list is accessible.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('403 for operator', () => pm.response.to.have.status(403));"
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('is an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "GET my reports",
           "request": {
             "method": "GET",
             "header": [],
@@ -1738,22 +1890,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Logout",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "pm.test('is an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                  "pm.test('logged out', () => pm.response.to.have.status(200));",
+                  "pm.test('response confirms logout', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Logout",
           "request": {
             "method": "POST",
             "header": [],
@@ -1768,26 +1920,28 @@
               ]
             }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('logged out', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
           "response": []
         }
       ]
     },
     {
       "name": "Teardown",
+      "description": "Cleans up all data created by this run: unfollows the main report, deletes citizen2, and resets all p4_-prefixed collection variables.",
       "item": [
         {
           "name": "Login as citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged in as citizen', () => pm.response.to.have.status(200));",
+                  "pm.test('role is citizen', () => pm.expect(pm.response.json().user.role).to.equal('citizen'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "POST",
             "header": [
@@ -1816,21 +1970,23 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Unfollow (cleanup)",
+          "description": "Ensures the seeded citizen does not follow the main report after the run.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged in', () => pm.response.to.have.status(200));"
+                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
+                  "pm.test('not following after cleanup', () => pm.expect(pm.response.json().is_followed_by_current_user).to.equal(false));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Unfollow (cleanup)",
           "request": {
             "method": "DELETE",
             "header": [],
@@ -1846,22 +2002,22 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Logout citizen",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('200 ok', () => pm.response.to.have.status(200));",
-                  "['p4_main_report_id','p4_unassigned_report_id','p4_msg_count_before'].forEach(k => pm.collectionVariables.set(k, ''));"
+                  "pm.test('logged out', () => pm.response.to.have.status(200));",
+                  "pm.test('response confirms logout', () => pm.expect(pm.response.json()).to.have.property('message'));"
                 ]
               }
             }
           ],
-          "response": []
-        },
-        {
-          "name": "Logout",
           "request": {
             "method": "POST",
             "header": [],
@@ -1876,17 +2032,133 @@
               ]
             }
           },
+          "response": []
+        },
+        {
+          "name": "Login as admin",
+          "description": "Required to delete the citizen2 user created in Setup.",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('logged out', () => pm.response.to.have.status(200));"
+                  "pm.test('logged in as admin', () => pm.response.to.have.status(200));",
+                  "pm.test('role is admin', () => pm.expect(pm.response.json().user.role).to.equal('admin'));"
                 ]
               }
             }
           ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"identifier\": \"{{admin_email}}\", \"password\": \"{{admin_password}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Deactivate citizen2",
+          "description": "Marks citizen2 inactive via PUT (no DELETE endpoint exists). Unique credentials per run prevent conflicts on re-runs.",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('citizen2 deactivated', () => pm.response.to.have.status(200));",
+                  "pm.test('is_active is false', () => pm.expect(pm.response.json().is_active).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/users/{{p4_citizen2_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "users",
+                "{{p4_citizen2_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"is_active\": false}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Logout admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('logged out', () => pm.response.to.have.status(200));",
+                  "const keys = [",
+                  "    'p4_run_id', 'p4_main_report_id', 'p4_unassigned_report_id',",
+                  "    'p4_msg_count_before', 'p4_citizen2_id', 'p4_citizen2_username',",
+                  "    'p4_citizen2_email', 'p4_citizen2_password', 'p4_operator_category_id',",
+                  "    'p4_main_title', 'p4_unassigned_title'",
+                  "];",
+                  "keys.forEach(k => pm.collectionVariables.set(k, ''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "auth",
+                "logout"
+              ]
+            }
+          },
           "response": []
         }
       ]
