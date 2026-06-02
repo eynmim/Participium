@@ -15,13 +15,16 @@ pytestmark = pytest.mark.integration
 
 class TestRegisterUser:
     def test_creates_user_and_token(self, auth_service, db_session, token_repo):
-        user, url = auth_service.register_user({
-            "username": "newcitizen",
-            "first_name": "New",
-            "last_name": "Citizen",
-            "email": "new@example.com",
-            "password": "password123",
-        })
+        user, url = auth_service.register_user(
+            {
+                "username": "newcitizen",
+                "first_name": "New",
+                "last_name": "Citizen",
+                "email": "new@example.com",
+                "password": "password123",
+            },
+            verification_base_url="http://localhost:5050/api/v1/auth/verify",
+        )
 
         assert user.id is not None
         assert user.username == "newcitizen"
